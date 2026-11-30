@@ -87,6 +87,16 @@
   .guessRow { margin-top: 12px; }
   .guessRow b { font-size: 20px; font-weight: 800; color: var(--accent); }
   .guessRow .hint { font-size: 14px; color: var(--text); margin-top: 2px; }
+  .mc { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .mc .opt { display: flex; align-items: center; gap: 8px; background: #33302c; border-radius: 6px; padding: 7px 9px;
+    border: 1px solid #45413c; transition: background .2s, border-color .2s, opacity .3s; }
+  .mc .opt b { flex: none; width: 24px; height: 24px; border-radius: 4px; background: var(--accent); color: #fff;
+    font-size: 14px !important; display: flex; align-items: center; justify-content: center; }
+  .mc .opt span { font-size: 17px; font-weight: 700; color: var(--text); }
+  .mc .opt i { margin-left: auto; font-style: normal; font-size: 12px; color: var(--muted); }
+  .mc .opt.bump { background: #3d3934; }
+  .answerLine { font-size: 14px; color: var(--muted); margin-top: 6px; }
+  .answerLine b { color: var(--accent); }
   .timer { position: relative; height: 8px; border-radius: 4px; background: #3a3733; margin-top: 8px; overflow: hidden; }
   .timer i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--accent); }
   .guessCount { font-size: 13px; color: var(--muted); margin-top: 4px; }
@@ -406,7 +416,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v13 (30 Nov, 18:25)";
+const OVERLAY_VERSION = "v14 (30 Nov, 21:50)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -414,7 +424,8 @@ window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: 
 const SETTINGS = {
   websocketUrl: "ws://localhost:21213/",  // TikFinity desktop app event server
   showSeconds: 8,          // how long the alert stays after the move is shown
-  guessSeconds: 12,        // "Guess the move": seconds chat gets to type a guess (0 = no guessing, play the move straight away)          // how long each alert stays on screen
+  guessSeconds: 20,        // "Guess the move": seconds chat gets to guess (0 = no guessing, play the move straight away)
+  multipleChoice: true,    // show 4 options (A-D): chat just types a letter. Typed moves like "Qb8" still count
   playSound: true,         // short chime when the alert appears
   soundVolume: 0.18,       // 0.05 = quiet, 0.25 = loud
   soundFile: "",           // optional: link to your own sound, e.g. "move.mp3" uploaded next to index.html
@@ -556,6 +567,7 @@ function rarityOdds(k) {
   return "1 in " + Math.round(1 / p).toLocaleString("en-GB");
 }
 function buildCard(user, bril) {
+  bril._mc = SETTINGS.multipleChoice && SETTINGS.guessSeconds > 0 ? buildChoices(bril) : null;
   const rar = rarityInfo(bril.rarity);
   const spinHtml = SETTINGS.spin && bril.rarity !== "classic" ? `<div class="spin"><div class="title">Pulling a brilliant move…</div>
       <div class="reelWin"><div class="rays"></div><div class="reelClip"><div class="reel"></div></div><div class="marker top"></div><div class="marker bot"></div></div><div class="landed">${rar.name}<small>${RARITY_BLURB[bril.rarity] || ""}</small>${
@@ -578,11 +590,14 @@ function buildCard(user, bril) {
     <div class="boardWrap cg-wrap"><div class="board"></div><svg class="arrows" width="352" height="352"></svg>${spinHtml}</div>
     <div class="guessRow">
       <b>Find the brilliant move!</b><span class="rarityTag">${rar.name}</span>
-      <div class="hint">${bril.flip ? "Black" : "White"} to move. Type your guess in chat, e.g. <b style="font-size:14px">${bril.promo ? "e8=R" : "Qxf7"}</b>${bril.promo ? " (say which piece!)" : ""}</div>
+      ${bril._mc ? `<div class="hint">${bril.flip ? "Black" : "White"} to move. <b style="font-size:14px">Type A, B, C or D in chat!</b></div>
+      <div class="mc">${bril._mc.map(o => `<div class="opt" data-l="${o.letter}"><b>${o.letter}</b><span>${esc(o.san)}</span><i>0</i></div>`).join("")}</div>`
+      : `<div class="hint">${bril.flip ? "Black" : "White"} to move. Type your guess in chat, e.g. <b style="font-size:14px">${bril.promo ? "e8=R" : "Qxf7"}</b>${bril.promo ? " (say which piece!)" : ""}</div>`}
       <div class="timer"><i></i></div>
       <div class="guessCount">0 guesses</div>
     </div>
     <div class="moveLine reveal"><b>${esc(bril.move)}!!</b><small>Brilliant move</small><span class="rarityTag">${rar.name}</span></div>
+    <div class="answerLine reveal"></div>
     <div class="result reveal"></div>
     <div class="game reveal">${esc(bril.game)}</div>
     <div class="caption reveal">${esc(bril.caption)}</div>
@@ -1023,6 +1038,11 @@ async function showNext() {
   } else await wait(600);
   card.classList.add("revealed");
   const res = card.querySelector(".result");
+  const ans = card.querySelector(".answerLine");
+  if (round && round.correctLetter) {
+    const pct = round.count ? Math.round(100 * round.correct.length / round.count) : 0;
+    ans.innerHTML = `Answer: <b>${round.correctLetter}</b>` + (round.count ? `  ·  ${pct}% of chat got it` : "");
+  } else ans.remove();
   if (round) {
     const n = round.correct.length;
     res.textContent = n === 0 ? (round.count ? "Nobody found it!" : "")
@@ -1100,6 +1120,35 @@ function leaderboardHtml(n, highlight) {
 }
 function resetScores() { scores = {}; saveScores(); }
 
+// ---- multiple choice: the real move + 3 legal decoys (checks, captures, wrong promotions first) ----
+function buildChoices(bril) {
+  try {
+    const pos = ChessLite.fromFen(bril.fen + " " + (bril.flip ? "b" : "w") + " - - 0 1");
+    const sol = { from: bril.from, to: bril.to, promo: bril.promo || null };
+    const solSan = bril.move.replace(/^\d+\.(\.\.)?\s*/, "");
+    const seen = new Set([solSan]);
+    const cands = [];
+    for (const mv of ChessLite.legalMoves(pos)) {
+      if (mv.from === sol.from && mv.to === sol.to && (mv.promo || null) === sol.promo) continue;
+      const san = ChessLite.toSan(pos, mv);
+      if (seen.has(san)) continue; seen.add(san);
+      const t = pos.board[mv.from].toLowerCase();
+      let score = Math.random() * 25;
+      if (sol.promo && mv.from === sol.from && mv.to === sol.to) score += mv.promo === "q" ? 200 : 120;   // the tempting wrong promotion
+      if (/[+#]$/.test(san)) score += 60;            // checks look tempting
+      if (pos.board[mv.to]) score += 45;             // so do captures
+      if (t === pos.board[sol.from].toLowerCase()) score += 15;   // same piece as the answer
+      if (t !== "p") score += 10;
+      cands.push({ san, score });
+    }
+    cands.sort((a, b) => b.score - a.score);
+    const opts = [{ san: solSan, correct: true }, ...cands.slice(0, 3).map(c => ({ san: c.san, correct: false }))];
+    for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+    opts.forEach((o, i) => o.letter = "ABCD"[i]);
+    return opts.length >= 2 ? opts : null;
+  } catch (e) { return null; }
+}
+
 // ---- chat guessing ----
 let guessing = null;
 const norm = s => String(s).toLowerCase().replace(/0/g, "o").replace(/[\s+#!?x=:\-]/g, "");
@@ -1112,18 +1161,30 @@ function startGuessRound(bril, card) {
     ? [sanN, bril.from + bril.to + bril.promo, bril.to + bril.promo]     // promotions: must say which piece (e.g. b8=N)
     : [sanN, bril.from + bril.to, piece + bril.to]);
   if (!piece && san.includes("x")) accept.add(san[0] + bril.to + (bril.promo || ""));   // pawn capture written like "ed5"
-  guessing = { accept, seen: new Set(), correct: [], count: 0, card };
+  guessing = { accept, seen: new Set(), correct: [], count: 0, card, mc: bril._mc,
+    correctLetter: bril._mc ? bril._mc.find(o => o.correct).letter : null, votes: { A: 0, B: 0, C: 0, D: 0 } };
   return guessing;
 }
 function handleChat(name, id, text) {
   if (!guessing) return;
   const key = id || name;
   if (guessing.seen.has(key)) return;              // only each viewer's first guess counts
+  // multiple choice: the whole message is just a letter, e.g. "b", "C!", "option d"
+  const letterMatch = guessing.mc && String(text).trim().match(/^(?:option|answer|ans)?\s*:?\s*([abcd])[\s!.?)]*$/i);
   const tokens = String(text).split(/[\s,]+/).filter(t => MOVE_LIKE.test(t));
-  if (!tokens.length) return;                        // not a chess move: ignore
+  if (!letterMatch && !tokens.length) return;        // not a guess: ignore
   guessing.seen.add(key);
   guessing.count++;
-  if (tokens.some(t => guessing.accept.has(norm(t)))) guessing.correct.push({ key, name: name || "Someone" });
+  let right = false;
+  if (letterMatch) {
+    const L = letterMatch[1].toUpperCase();
+    if (!guessing.mc.some(o => o.letter === L)) { guessing.count--; guessing.seen.delete(key); return; }
+    right = L === guessing.correctLetter;
+    guessing.votes[L]++;
+    const opt = guessing.card.querySelector(`.opt[data-l="${L}"]`);
+    if (opt) { opt.querySelector("i").textContent = guessing.votes[L]; opt.classList.add("bump"); setTimeout(() => opt.classList.remove("bump"), 250); }
+  } else right = tokens.some(t => guessing.accept.has(norm(t)));
+  if (right) guessing.correct.push({ key, name: name || "Someone" });
   const c = guessing.card.querySelector(".guessCount");
   if (c) c.textContent = guessing.count + (guessing.count === 1 ? " guess" : " guesses");
 }
@@ -1418,6 +1479,11 @@ function testAlert() { addFollower(TEST_NAMES[Math.floor(Math.random()*TEST_NAME
 let fakeN = 0;
 function fakeGuess(correct) {
   if (!guessing) return;
+  if (guessing.mc && Math.random() < .7) {
+    const wrong = guessing.mc.filter(o => !o.correct).map(o => o.letter);
+    handleChat("Viewer" + (++fakeN), "v" + fakeN, correct ? guessing.correctLetter : wrong[Math.floor(Math.random() * wrong.length)]);
+    return;
+  }
   const right = [...guessing.accept][0];
   handleChat("Viewer" + (++fakeN), "v" + fakeN, correct ? right : "Nf3");
 }
