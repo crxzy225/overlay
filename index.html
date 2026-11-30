@@ -406,6 +406,10 @@ const ChessLite = (() => {
 </script>
 
 <script>
+const OVERLAY_VERSION = "v12 (30 Nov, 18:20)";
+const earlyErrors = [];
+window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
+window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
 // =================== SETTINGS ===================
 const SETTINGS = {
   websocketUrl: "ws://localhost:21213/",  // TikFinity desktop app event server
@@ -1245,7 +1249,7 @@ function readyText() {
 async function fillLichessBuffer() {
   if (!SETTINGS.useLichess) return;
   while (true) {
-    if (!needMorePuzzles()) { await wait(2000); continue; }
+    if (!needMorePuzzles()) { if (lichessBuffer.length) { lichessState = readyText(); updateStatus(); } await wait(2000); continue; }
     try {
       fetchCount++;
       const wantUnder = (SETTINGS.rarityChances.transcendent || 0) > 0 && stockOf("transcendent") === 0 && fetchCount % 3 === 0;
@@ -1358,7 +1362,10 @@ async function pickBrilliancy() {
 
 // ---------- TikFinity connection ----------
 let wsState = "";
-function updateStatus() { statusEl.textContent = "TikFinity: " + (wsState || "connecting…") + "\nLichess: " + lichessState; }
+function updateStatus() {
+  statusEl.textContent = "Overlay " + OVERLAY_VERSION + "\nTikFinity: " + (wsState || "connecting…") + "\nLichess: " + lichessState +
+    (earlyErrors.length ? "\nERROR: " + earlyErrors.slice(-2).join(" | ") : "");
+}
 function setStatus(t) { wsState = t; updateStatus(); }
 function connect() {
   let ws;
