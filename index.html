@@ -96,6 +96,13 @@
   .mc .opt i { margin-left: auto; font-style: normal; font-size: 12px; color: var(--muted); }
   .mc .opt.bump { background: #3d3934; }
   .answerLine { font-size: 14px; color: var(--muted); margin-top: 6px; }
+  .boost { display: inline-block; font-size: 10px; font-weight: 800; color: #1b1b1b; background: #ffd166;
+    border-radius: 3px; padding: 0 4px; margin-left: 5px; vertical-align: 1px; }
+  #toasts { position: fixed; left: 8px; right: 8px; top: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    z-index: 70; pointer-events: none; }
+  .toast { background: rgba(38,36,33,.95); color: var(--text); border-left: 4px solid #ffd166; border-radius: 6px;
+    padding: 8px 12px; font-size: 14px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.45); max-width: 420px; }
+  .toast b { color: #ffd166; }
   .answerLine b { color: var(--accent); }
   .timer { position: relative; height: 8px; border-radius: 4px; background: #3a3733; margin-top: 8px; overflow: hidden; }
   .timer i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--accent); }
@@ -146,6 +153,39 @@
   @keyframes slam { 0% { opacity: 0; transform: scale(3.2); filter: blur(8px); } 60% { opacity: 1; filter: none; } 100% { transform: scale(1); } }
   #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
   #flash { position: fixed; inset: 0; pointer-events: none; z-index: 61; opacity: 0; background: #fff; }
+
+  /* ===== Mythic "history" cutscene ===== */
+  #history { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; display: none;
+    font-family: Georgia, "Times New Roman", serif; }
+  #history.on { display: block; }
+  #history .tint { position: absolute; inset: 0; background: rgba(60,40,20,.55); mix-blend-mode: multiply; opacity: 0; }
+  #history .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.75) 100%); opacity: 0; }
+  #history canvas.grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .22; image-rendering: pixelated; mix-blend-mode: overlay; }
+  #history .year { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 96px; font-weight: 700;
+    color: #f1e3c4; letter-spacing: .04em; text-shadow: 0 0 18px rgba(0,0,0,.8), 0 4px 0 #3a2a14; opacity: 0; font-variant-numeric: tabular-nums; }
+  #history .yearlbl { position: absolute; left: 0; right: 0; top: calc(40% - 26px); text-align: center; font-size: 14px;
+    letter-spacing: .5em; color: #d9c8a3; opacity: 0; font-style: italic; }
+  #history .half { position: absolute; top: 0; bottom: 0; width: 62%; display: flex; flex-direction: column; justify-content: center;
+    padding: 0 26px; box-sizing: border-box; color: #f1e3c4; }
+  #history .half.l { left: 0; align-items: flex-start; text-align: left;
+    background: linear-gradient(135deg, #5a4127, #2e2114); clip-path: polygon(0 0, 100% 0, 72% 100%, 0 100%); }
+  #history .half.r { right: 0; align-items: flex-end; text-align: right;
+    background: linear-gradient(135deg, #1d150c, #0f0a05); clip-path: polygon(28% 0, 100% 0, 100% 100%, 0 100%); }
+  #history .half .k { position: relative; width: 130px; height: 130px; margin-bottom: 10px; }
+  #history .half .k piece.pc { position: absolute; inset: 0; width: 100%; height: 100%; transition: none;
+    filter: sepia(1) contrast(1.15) drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+  #history .half .k piece.pc.glyph { font-size: 110px; }
+  #history .half .side { font-size: 11px; letter-spacing: .4em; text-transform: uppercase; color: #c8b48a; }
+  #history .half .nm { font-size: 26px; font-weight: 700; font-style: italic; line-height: 1.1; max-width: 230px; margin-top: 4px;
+    text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+  #history .vs { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%;
+    background: #8b1e1e; color: #f6e7c8; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 700;
+    font-style: italic; border: 4px double #f1e3c4; box-shadow: 0 0 0 4px #8b1e1e, 0 10px 30px rgba(0,0,0,.6); opacity: 0; z-index: 3; }
+  #history .band { position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; z-index: 3; opacity: 0; }
+  #history .band .t { display: inline-block; background: #f1e3c4; color: #2a1c0d; padding: 8px 18px; border: 3px double #2a1c0d;
+    font-size: 15px; letter-spacing: .18em; text-transform: uppercase; font-weight: 700; }
+  #history .band .n { display: block; margin-top: 8px; font-size: 22px; font-style: italic; color: #f1e3c4; text-shadow: 0 2px 8px #000; }
+  #history .scratch { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,245,220,.5); z-index: 4; }
 
   /* ===== Transcendent cutscene ===== */
   #cutscene { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; display: none; }
@@ -232,6 +272,8 @@
 <div id="flash"></div>
 <div id="cutscene"></div>
 <div id="impact"></div>
+<div id="toasts"></div>
+<div id="history"></div>
 <div id="status"></div>
 
 <script>
@@ -416,7 +458,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v14 (30 Nov, 21:50)";
+const OVERLAY_VERSION = "v16 (30 Nov, 22:35)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -432,6 +474,7 @@ const SETTINGS = {
   sparkles: false,         // little burst of dots when the move lands (small, for every tier)
   effects: true,           // big celebrations for rare pulls (flash, rays, confetti, shake); bigger for rarer tiers
   cutscene: true,          // full anime cutscene when someone pulls Transcendent
+  mythicCutscene: true,    // "back in time" sepia + VS split cutscene when someone pulls a Mythic
 
   // Look: change any colour here (hex codes, e.g. from a colour picker)
   accentColor: "#26c2a3",  // "!!" badge, card top edge, move text
@@ -468,6 +511,12 @@ const SETTINGS = {
   // Leaderboard for "Guess the move"
   firstGuessPoints: 3,     // points for the first correct guess
   correctGuessPoints: 1,   // points for every other correct guess
+
+  // Gift boost: gifters earn DOUBLE points on correct guesses for a number of rounds. More coins = more rounds. Never more than 2x.
+  giftBoost: true,
+  boostRoundsPerGift: 3,     // every gift gives at least this many 2x rounds
+  boostRoundsPer10Coins: 1,  // plus 1 extra round for every 10 coins the gift is worth
+  boostMaxRounds: 30,        // most 2x rounds one person can have banked
   leaderboardSize: 3,      // how many names to show on the alert card
   panelSize: 5,            // how many names the separate ?leaderboard box shows
 };
@@ -477,16 +526,36 @@ const SETTINGS = {
 const BRILLIANCIES = [
   { fen: "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4", from: "b3", to: "b8",
     move: "16. Qb8+", game: "Morphy vs Duke & Count · Paris 1858",
-    caption: "Gives away the queen… checkmate next move!" },
+    caption: "Gives away the queen… checkmate next move!",
+    white: "Paul Morphy", black: "Duke Karl & Count Isouard", place: "Paris", year: 1858, nickname: "The Opera Game" },
   { fen: "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R", from: "g4", to: "e6", flip: true,
     move: "17... Be6", game: "Byrne vs Fischer · New York 1956",
-    caption: "13-year-old Fischer lets his queen go and wins." },
+    caption: "13-year-old Fischer lets his queen go and wins.",
+    white: "Donald Byrne", black: "Bobby Fischer", place: "New York", year: 1956, nickname: "The Game of the Century" },
   { fen: "r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/P1P1K3/q5b1", from: "f3", to: "f6",
     move: "22. Qf6+", game: "Anderssen vs Kieseritzky · London 1851",
-    caption: "Down two rooks, sacs the queen too. Mate next." },
+    caption: "Down two rooks, sacs the queen too. Mate next.",
+    white: "Adolf Anderssen", black: "Lionel Kieseritzky", place: "London", year: 1851, nickname: "The Immortal Game" },
   { fen: "rnb1kb1r/pp3ppp/2p5/4q3/4n3/3Q4/PPPB1PPP/2KR1BNR", from: "d3", to: "d8",
     move: "9. Qd8+", game: "Réti vs Tartakower · Vienna 1910",
-    caption: "Queen sacrifice — mate in two!" },
+    caption: "Queen sacrifice — mate in two!",
+    white: "Richard Réti", black: "Savielly Tartakower", place: "Vienna", year: 1910, nickname: "Réti's Miniature" },
+  { fen: "1r2k1r1/pbppnp1p/1b3P2/8/Q7/B1PB1q2/P4PPP/3R2K1", from: "a4", to: "d7",
+    move: "21. Qxd7+", game: "Anderssen vs Dufresne · Berlin 1852",
+    caption: "The queen dives in. Mate follows in three.",
+    white: "Adolf Anderssen", black: "Jean Dufresne", place: "Berlin", year: 1852, nickname: "The Evergreen Game" },
+  { fen: "5rk1/pp4pp/4p3/2R3Q1/3n4/2q4r/P1P2PPP/5RK1", from: "c3", to: "g3", flip: true,
+    move: "23... Qg3", game: "Levitsky vs Marshall · Breslau 1912",
+    caption: "Queen into three captures. Every one loses.",
+    white: "Stefan Levitsky", black: "Frank Marshall", place: "Breslau", year: 1912, nickname: "The Gold Coins Game" },
+  { fen: "2rr2k1/1b3ppp/pb2p3/1p2P3/1P2BPnq/P1N3P1/1B2Q2P/R4R1K", from: "c8", to: "c3", flip: true,
+    move: "22... Rxc3", game: "Rotlewi vs Rubinstein · Łódź 1907",
+    caption: "The rook crashes in. The attack is unstoppable.",
+    white: "Georg Rotlewi", black: "Akiba Rubinstein", place: "Łódź", year: 1907, nickname: "Rubinstein's Immortal" },
+  { fen: "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3", from: "d1", to: "d4",
+    move: "24. Rxd4", game: "Kasparov vs Topalov · Wijk aan Zee 1999",
+    caption: "A rook sac that leads to a 15-move king hunt.",
+    white: "Garry Kasparov", black: "Veselin Topalov", place: "Wijk aan Zee", year: 1999, nickname: "Kasparov's Immortal" },
 ];
 
 const FOLLOW_LINES = [
@@ -770,6 +839,93 @@ const FX = (() => {
 })();
 const centreOf = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 
+// ================= MYTHIC "BACK IN TIME" CUTSCENE =================
+let currentBril = null;
+async function mythicCutscene(card, bril) {
+  const L = document.getElementById("history");
+  const W = innerWidth, H = innerHeight;
+  const year = bril.year || 1858, now = new Date().getFullYear();
+  L.innerHTML = `<div class="tint"></div><div class="vignette"></div><canvas class="grain" width="130" height="190"></canvas>
+    <div class="yearlbl">rewinding to</div><div class="year">${now}</div>
+    <div class="half l"><div class="k cg-wrap"><piece></piece></div><div class="side">White</div><div class="nm">${esc(bril.white || "")}</div></div>
+    <div class="half r"><div class="k cg-wrap"><piece></piece></div><div class="side">Black</div><div class="nm">${esc(bril.black || "")}</div></div>
+    <div class="vs">VS</div>
+    <div class="band"><span class="t">${esc(bril.place || "")} · ${year}</span><span class="n">${esc(bril.nickname || "")}</span></div>`;
+  L.classList.add("on");
+  const [pl, pr] = L.querySelectorAll(".half piece"); setPiece(pl, "K"); setPiece(pr, "k");
+  const halfL = L.querySelector(".half.l"), halfR = L.querySelector(".half.r");
+  halfL.style.transform = "translateX(-110%)"; halfR.style.transform = "translateX(110%)";
+
+  // film grain + scratches + flicker while the scene runs
+  const g = L.querySelector("canvas.grain").getContext("2d");
+  let live = true;
+  const grain = () => {
+    if (!live) return;
+    const img = g.createImageData(130, 190);
+    for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+    g.putImageData(img, 0, 0);
+    if (Math.random() < .35) {
+      const s = document.createElement("div"); s.className = "scratch"; s.style.left = Math.random() * W + "px"; L.appendChild(s);
+      setTimeout(() => s.remove(), 90 + Math.random() * 120);
+    }
+    setTimeout(() => requestAnimationFrame(grain), 70);
+  };
+  grain();
+  const flicker = L.animate([{ opacity: 1 }, { opacity: .9 }, { opacity: 1 }, { opacity: .94 }, { opacity: 1 }], { duration: 400, iterations: Infinity });
+
+  // 1. DRAIN TO SEPIA
+  card.style.transition = "filter .6s ease";
+  card.style.filter = "sepia(1) contrast(1.1) brightness(.85)";
+  L.querySelector(".tint").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: "forwards" });
+  L.querySelector(".vignette").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: "forwards" });
+  await wait(500);
+
+  // 2. REWIND THE YEARS
+  const yEl = L.querySelector(".year"), lbl = L.querySelector(".yearlbl");
+  yEl.animate([{ opacity: 0, transform: "scale(1.3)" }, { opacity: 1, transform: "scale(1)" }], { duration: 250, fill: "forwards" });
+  lbl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: "forwards" });
+  const t0 = performance.now(), dur = 1500;
+  await new Promise(res => {
+    const step = t => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      yEl.textContent = Math.round(now - (now - year) * e);
+      if (k < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+  yEl.animate([{ transform: "scale(1)" }, { transform: "scale(1.18)" }, { transform: "scale(1)" }], { duration: 300 });
+  FX.shake(card, 5, 300);
+  await wait(450);
+  yEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "forwards" });
+  lbl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "forwards" });
+
+  // 3. VS SPLIT: both sides slam in and meet on the diagonal
+  const inOpts = { duration: 420, easing: "cubic-bezier(.2,1.1,.4,1)", fill: "forwards" };
+  halfL.animate([{ transform: "translateX(-110%)" }, { transform: "translateX(0)" }], inOpts);
+  halfR.animate([{ transform: "translateX(110%)" }, { transform: "translateX(0)" }], inOpts);
+  await wait(380);
+  FX.shake(L, 8, 350);
+  L.querySelector(".vs").animate([{ opacity: 0, transform: "scale(3) rotate(-25deg)" }, { opacity: 1, transform: "scale(1) rotate(-8deg)" }],
+    { duration: 380, easing: "cubic-bezier(.2,1.5,.4,1)", fill: "forwards" });
+  await wait(250);
+  L.querySelector(".band").animate([{ opacity: 0, transform: "translateY(20px)" }, { opacity: 1, transform: "none" }], { duration: 400, fill: "forwards" });
+  await wait(2200);
+
+  // 4. FILM SNAP back to colour
+  const outOpts = { duration: 380, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" };
+  halfL.animate([{ transform: "translateX(0)" }, { transform: "translateX(-115%)" }], outOpts);
+  halfR.animate([{ transform: "translateX(0)" }, { transform: "translateX(115%)" }], outOpts);
+  L.querySelector(".vs").animate([{ opacity: 1 }, { opacity: 0, transform: "scale(.3)" }], { duration: 250, fill: "forwards" });
+  L.querySelector(".band").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "forwards" });
+  await wait(300);
+  FX.flash("#ff4d6d", .55, 500);
+  card.style.filter = "";
+  await L.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" }).finished;
+  live = false; flicker.cancel();
+  L.classList.remove("on"); L.innerHTML = ""; L.getAnimations().forEach(a => a.cancel());
+  setTimeout(() => { card.style.transition = ""; }, 700);
+}
+
 // ================= TRANSCENDENT CUTSCENE =================
 async function transcendentCutscene(card, tile) {
   const L = document.getElementById("cutscene");
@@ -911,7 +1067,8 @@ function celebrateLand(rarity, tile, card, spin) {
       FX.shock(x, y, c, 9); FX.confetti(x, y, 40, [c, "#ffe08a", "#fff"], .8); FX.shake(card, 5, 450); break;
     case "mythic":
       rays.style.setProperty("--ray", "rgba(255,77,109,.6)"); rays.classList.add("on");
-      FX.flash("#ff4d6d", .6, 550); FX.burst(x, y, 110, [c, "#ff9fb0", "#fff"], 1.3);
+      if (!(SETTINGS.mythicCutscene && currentBril && currentBril.year)) FX.flash("#ff4d6d", .6, 550);
+      FX.burst(x, y, 110, [c, "#ff9fb0", "#fff"], 1.3);
       FX.shock(x, y, c, 10); FX.shock(x, y, "#fff", 7, 600, 120);
       FX.confetti(x, y, 90, [c, "#ff9fb0", "#fff", "#ffb703"], 1.1); FX.shake(card, 9, 650);
       FX.rain(2000, [c, "#ff9fb0", "#fff"], 2); break;
@@ -986,6 +1143,10 @@ async function runSpin(card, rarity, onLand) {
   await reel.animate([{ transform: `translateX(${over}px)` }, { transform: `translateX(${endX}px)` }],
     { duration: 380, easing: "ease-out", fill: "forwards" }).finished;   // ...and settle back
   win.classList.add("win"); reel.classList.add("settled");
+  if (SETTINGS.effects && SETTINGS.mythicCutscene && rarity === "mythic" && currentBril && currentBril.year) {
+    await wait(250);
+    await mythicCutscene(card, currentBril);
+  }
   if (SETTINGS.effects && SETTINGS.cutscene && rarity === "transcendent") {
     await wait(250);
     await transcendentCutscene(card, win);
@@ -1007,6 +1168,7 @@ async function showNext() {
   busy = true;
   const user = queue.shift();
   const bril = await pickBrilliancy();
+  currentBril = bril;
   if (!bril.after) bril.after = ChessLite.placement(ChessLite.apply(ChessLite.fromFen(bril.fen), ChessLite.uci(bril.from + bril.to)));
   const { card, wrap, mover, flip } = buildCard(user, bril);
   const rar = rarityInfo(bril.rarity);
@@ -1046,9 +1208,11 @@ async function showNext() {
   if (round) {
     const n = round.correct.length;
     res.textContent = n === 0 ? (round.count ? "Nobody found it!" : "")
-      : round.correct[0].name + " found it first! +" + SETTINGS.firstGuessPoints * rar.mult + (n > 1 ? "  ·  " + n + " got it right" : "");
+      : round.correct[0].name + " found it first! +" + SETTINGS.firstGuessPoints * rar.mult * (isBoosted(round.correct[0].key) ? 2 : 1) +
+        (isBoosted(round.correct[0].key) ? " (2×)" : "") + (n > 1 ? "  ·  " + n + " got it right" : "");
     if (!res.textContent) res.remove();
     award(round, rar.mult);
+    tickBoosts();
   } else res.remove();
   const lead = card.querySelector(".lead");
   const lbHtml = round ? leaderboardHtml(SETTINGS.leaderboardSize, new Set(round.correct.map(c => c.key))) : "";
@@ -1103,20 +1267,42 @@ function loadScores() {
 }
 let scores = loadScores();
 function saveScores() { try { localStorage.setItem(LB_KEY, JSON.stringify({ date: today(), scores })); } catch (e) {} }
+const isBoosted = key => SETTINGS.giftBoost && scores[key] && (scores[key].boost || 0) > 0;
 function award(round, mult = 1) {
   round.correct.forEach((c, i) => {
     const s = scores[c.key] || (scores[c.key] = { name: c.name, pts: 0 });
     s.name = c.name;
-    s.pts += (i === 0 ? SETTINGS.firstGuessPoints : SETTINGS.correctGuessPoints) * mult;
+    s.pts += (i === 0 ? SETTINGS.firstGuessPoints : SETTINGS.correctGuessPoints) * mult * (isBoosted(c.key) ? 2 : 1);
   });
   saveScores();
+}
+// every finished round uses up one 2x round for everyone who has some banked
+function tickBoosts() {
+  let changed = false;
+  for (const s of Object.values(scores)) if (s.boost > 0) { s.boost--; changed = true; }
+  if (changed) saveScores();
+}
+function toast(html, ms = 4500) {
+  const box = document.getElementById("toasts"); if (!box) return;
+  const t = document.createElement("div"); t.className = "toast"; t.innerHTML = html; box.appendChild(t);
+  t.animate([{ opacity: 0, transform: "translateY(-12px)" }, { opacity: 1, transform: "none" }], { duration: 250, fill: "forwards" });
+  setTimeout(() => t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }).finished.then(() => t.remove()), ms);
+}
+function handleGift(name, key, coins) {
+  if (!SETTINGS.giftBoost || !key) return;
+  const s = scores[key] || (scores[key] = { name: name || "Someone", pts: 0 });
+  s.name = name || s.name;
+  const add = SETTINGS.boostRoundsPerGift + Math.floor((coins || 0) / 10) * SETTINGS.boostRoundsPer10Coins;
+  s.boost = Math.min(SETTINGS.boostMaxRounds, (s.boost || 0) + add);
+  saveScores();
+  toast(`<b>2×</b> points for ${esc(s.name)}! <b>${s.boost}</b> rounds of double points`);
 }
 function topScores(n) { return Object.entries(scores).sort((a, b) => b[1].pts - a[1].pts).slice(0, n); }
 function leaderboardHtml(n, highlight) {
   const top = topScores(n);
   if (!top.length) return "";
   return `<h4>Brilliant move leaderboard</h4>` + top.map(([k, s], i) =>
-    `<div class="row${highlight && highlight.has(k) ? " me" : ""}"><span>${i + 1}. ${esc(s.name)}</span><span>${s.pts} ${s.pts === 1 ? "pt" : "pts"}</span></div>`).join("");
+    `<div class="row${highlight && highlight.has(k) ? " me" : ""}"><span>${i + 1}. ${esc(s.name)}${isBoosted(k) ? '<span class="boost">2×</span>' : ""}</span><span>${s.pts} ${s.pts === 1 ? "pt" : "pts"}</span></div>`).join("");
 }
 function resetScores() { scores = {}; saveScores(); }
 
@@ -1446,6 +1632,13 @@ function connect() {
       handleChat(cu.nickname || cu.uniqueId, cu.userId || cu.uniqueId, d.comment || d.text || "");
       return;
     }
+    if (type === "gift") {
+      const gu = d.user || d;
+      if (d.giftType === 1 && d.repeatEnd === false) return;      // combo still going: wait for the final count
+      const coins = (d.diamondCount || d.giftDiamondCount || 1) * (d.repeatCount || 1);
+      handleGift(gu.nickname || gu.uniqueId, gu.userId || gu.uniqueId, coins);
+      return;
+    }
     const isFollow = type === "follow" || (type === "social" && display.includes("follow"));
     if (!isFollow) return;
     const u = d.user || d;
@@ -1495,6 +1688,7 @@ document.addEventListener("keydown", e => {
   if (k === "c") fakeGuess(true);    // fake a correct chat guess
   if (k === "w") fakeGuess(false);   // fake a wrong chat guess
   if (k === "r") { resetScores(); renderPanel(); }   // reset the leaderboard
+  if (k === "g") handleGift("Gifter" + (++fakeN), "v" + fakeN, 30);   // fake a 30-coin gift
 });
 // ?green = solid green background, for Window Capture + chroma key in TikTok LIVE Studio
 if (location.search.includes("green")) document.body.style.background = "#00ff00";
