@@ -84,6 +84,27 @@
   .game { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .caption { font-size: 14px; margin-top: 6px; color: var(--text); }
 
+  .guessRow { margin-top: 12px; }
+  .guessRow b { font-size: 20px; font-weight: 800; color: var(--accent); }
+  .guessRow .hint { font-size: 14px; color: var(--text); margin-top: 2px; }
+  .timer { position: relative; height: 8px; border-radius: 4px; background: #3a3733; margin-top: 8px; overflow: hidden; }
+  .timer i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--accent); }
+  .guessCount { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .result { font-size: 15px; font-weight: 700; color: var(--accent); margin-top: 6px; }
+  .reveal { display: none; } .card.revealed .reveal { display: block; } .card.revealed .guessRow { display: none; }
+  .card.revealed .moveLine.reveal { display: flex; }
+
+  .lead { margin-top: 10px; border-top: 1px solid #3a3733; padding-top: 8px; }
+  .lead h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .lead .row { display: flex; justify-content: space-between; font-size: 14px; padding: 1px 0; }
+  .lead .row.me { color: var(--accent); font-weight: 700; }
+  .lead .row span:last-child { color: var(--muted); } .lead .row.me span:last-child { color: var(--accent); }
+  body.board-only #stage { align-items: flex-start; justify-content: flex-start; }
+  .panel { width: 300px; margin: 8px; background: var(--card); color: var(--text); border-radius: 8px;
+    border-top: 4px solid var(--accent); padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .panel h3 { margin: 0 0 8px; font-size: 16px; } .panel .lead { margin: 0; border: 0; padding: 0; }
+  .panel .row { font-size: 16px; padding: 3px 0; }
+
   .sparkle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
     pointer-events: none; z-index: 7; }
 
@@ -282,7 +303,8 @@ const ChessLite = (() => {
 // =================== SETTINGS ===================
 const SETTINGS = {
   websocketUrl: "ws://localhost:21213/",  // TikFinity desktop app event server
-  showSeconds: 8,          // how long each alert stays on screen
+  showSeconds: 8,          // how long the alert stays after the move is shown
+  guessSeconds: 12,        // "Guess the move": seconds chat gets to type a guess (0 = no guessing, play the move straight away)          // how long each alert stays on screen
   playSound: true,         // short chime when the alert appears
   soundVolume: 0.18,       // 0.05 = quiet, 0.25 = loud
   soundFile: "",           // optional: link to your own sound, e.g. "move.mp3" uploaded next to index.html
@@ -303,6 +325,13 @@ const SETTINGS = {
   useLichess: true,
   lichessTheme: "sacrifice",       // any Lichess puzzle theme, e.g. "sacrifice", "mateIn2", "attraction"
   lichessDifficulty: "harder",     // easiest, easier, normal, harder, hardest
+  strictSacrifice: true,           // only use puzzles where the shown move gives away a piece and it gets taken straight away
+
+  // Leaderboard for "Guess the move"
+  firstGuessPoints: 3,     // points for the first correct guess
+  correctGuessPoints: 1,   // points for every other correct guess
+  leaderboardSize: 3,      // how many names to show on the alert card
+  panelSize: 5,            // how many names the separate ?leaderboard box shows
 };
 
 // Famous brilliant moves. "fen" is the position BEFORE the move.
@@ -392,9 +421,17 @@ function buildCard(user, bril) {
       <div class="sub">Thanks for the follow!</div></div>
     </div>
     <div class="boardWrap cg-wrap"><div class="board"></div><svg class="arrows" width="352" height="352"></svg></div>
-    <div class="moveLine"><b>${esc(bril.move)}!!</b><small>Brilliant move</small></div>
-    <div class="game">${esc(bril.game)}</div>
-    <div class="caption">${esc(bril.caption)}</div>`;
+    <div class="guessRow">
+      <b>Find the brilliant move!</b>
+      <div class="hint">${bril.flip ? "Black" : "White"} to move. Type your guess in chat, e.g. <b style="font-size:14px">Qxf7</b></div>
+      <div class="timer"><i></i></div>
+      <div class="guessCount">0 guesses</div>
+    </div>
+    <div class="moveLine reveal"><b>${esc(bril.move)}!!</b><small>Brilliant move</small></div>
+    <div class="result reveal"></div>
+    <div class="game reveal">${esc(bril.game)}</div>
+    <div class="caption reveal">${esc(bril.caption)}</div>
+    <div class="lead reveal"></div>`;
 
   const wrap = card.querySelector(".boardWrap");
   const board = card.querySelector(".board");
@@ -496,7 +533,29 @@ async function showNext() {
   card.classList.add("show");
   chime();
 
-  await wait(900);
+  // ---- Guess the move ----
+  let round = null;
+  if (SETTINGS.guessSeconds > 0) {
+    round = startGuessRound(bril, card);
+    const bar = card.querySelector(".timer i");
+    bar.animate([{ width: "100%" }, { width: "0%" }], { duration: SETTINGS.guessSeconds * 1000, fill: "forwards" });
+    await wait(SETTINGS.guessSeconds * 1000);
+    guessing = null;
+  } else await wait(600);
+  card.classList.add("revealed");
+  const res = card.querySelector(".result");
+  if (round) {
+    const n = round.correct.length;
+    res.textContent = n === 0 ? (round.count ? "Nobody found it!" : "")
+      : round.correct[0].name + " found it first! +" + SETTINGS.firstGuessPoints + (n > 1 ? "  ·  " + n + " got it right" : "");
+    if (!res.textContent) res.remove();
+    award(round);
+  } else res.remove();
+  const lead = card.querySelector(".lead");
+  const lbHtml = round ? leaderboardHtml(SETTINGS.leaderboardSize, new Set(round.correct.map(c => c.key))) : "";
+  if (lbHtml) lead.innerHTML = lbHtml; else lead.remove();
+
+  await wait(500);
   drawArrow(wrap.querySelector("svg.arrows"), bril.from, bril.to, flip);
   wrap.querySelector(`.sq[data-sq="${bril.from}"]`)?.classList.add("from");
 
@@ -532,6 +591,61 @@ async function showNext() {
   showNext();
 }
 
+// ---- leaderboard (saved in the browser, starts fresh each day) ----
+const LB_KEY = "brilliantMoveLeaderboard";
+const today = () => new Date().toISOString().slice(0, 10);
+function loadScores() {
+  try {
+    const s = JSON.parse(localStorage.getItem(LB_KEY) || "null");
+    if (s && s.date === today() && !location.search.includes("reset")) return s.scores;
+  } catch (e) {}
+  return {};
+}
+let scores = loadScores();
+function saveScores() { try { localStorage.setItem(LB_KEY, JSON.stringify({ date: today(), scores })); } catch (e) {} }
+function award(round) {
+  round.correct.forEach((c, i) => {
+    const s = scores[c.key] || (scores[c.key] = { name: c.name, pts: 0 });
+    s.name = c.name;
+    s.pts += i === 0 ? SETTINGS.firstGuessPoints : SETTINGS.correctGuessPoints;
+  });
+  saveScores();
+}
+function topScores(n) { return Object.entries(scores).sort((a, b) => b[1].pts - a[1].pts).slice(0, n); }
+function leaderboardHtml(n, highlight) {
+  const top = topScores(n);
+  if (!top.length) return "";
+  return `<h4>Brilliant move leaderboard</h4>` + top.map(([k, s], i) =>
+    `<div class="row${highlight && highlight.has(k) ? " me" : ""}"><span>${i + 1}. ${esc(s.name)}</span><span>${s.pts} ${s.pts === 1 ? "pt" : "pts"}</span></div>`).join("");
+}
+function resetScores() { scores = {}; saveScores(); }
+
+// ---- chat guessing ----
+let guessing = null;
+const norm = s => String(s).toLowerCase().replace(/0/g, "o").replace(/[\s+#!?x=:\-]/g, "");
+const MOVE_LIKE = /^([kqrbn][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x?[a-h]?[1-8](=?[qrbn])?|[a-h][1-8][a-h][1-8][qrbn]?|o-?o(-?o)?|0-?0(-?0)?)[+#!?]*$/i;
+function startGuessRound(bril, card) {
+  const san = bril.move.replace(/^\d+\.(\.\.)?\s*/, "");
+  const sanN = norm(san);
+  const piece = /^[KQRBN]/.test(san) ? san[0].toLowerCase() : "";
+  const accept = new Set([sanN, bril.from + bril.to, bril.from + bril.to + (bril.promo || ""), piece + bril.to]);
+  if (!piece && san.includes("x")) accept.add(san[0] + bril.to);   // pawn capture written like "ed5"
+  guessing = { accept, seen: new Set(), correct: [], count: 0, card };
+  return guessing;
+}
+function handleChat(name, id, text) {
+  if (!guessing) return;
+  const key = id || name;
+  if (guessing.seen.has(key)) return;              // only each viewer's first guess counts
+  const tokens = String(text).split(/[\s,]+/).filter(t => MOVE_LIKE.test(t));
+  if (!tokens.length) return;                        // not a chess move: ignore
+  guessing.seen.add(key);
+  guessing.count++;
+  if (tokens.some(t => guessing.accept.has(norm(t)))) guessing.correct.push({ key, name: name || "Someone" });
+  const c = guessing.card.querySelector(".guessCount");
+  if (c) c.textContent = guessing.count + (guessing.count === 1 ? " guess" : " guesses");
+}
+
 function addFollower(name, avatar, id) {
   const key = id || name;
   if (SETTINGS.onlyOncePerUser && key && seen.has(key)) return;
@@ -552,6 +666,8 @@ const SAC_CAPTIONS = [
   "The engine approves of this sacrifice!",
 ];
 
+const SAC_AFTER = ["And it's winning.", "The engine loves it.", "Looks crazy, works perfectly.", "Brutal."];
+let skipped = 0;
 function puzzleToBrilliancy(data) {
   const { game, puzzle } = data;
   if (!puzzle || !puzzle.solution || !puzzle.solution.length) return null;
@@ -560,6 +676,17 @@ function puzzleToBrilliancy(data) {
   const legal = ChessLite.legalMoves(pos).some(m => m.from === mv.from && m.to === mv.to);
   if (!legal) return null;
   const san = ChessLite.toSan(pos, mv);
+  // Strict mode: the move must give away a piece (not a pawn) and the opponent must take it next move
+  let sacPiece = null;
+  if (SETTINGS.strictSacrifice) {
+    const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+    const moved = (mv.promo || pos.board[mv.from]).toLowerCase();
+    const taken = pos.board[mv.to] ? pos.board[mv.to].toLowerCase() : null;
+    const reply = puzzle.solution[1] ? ChessLite.uci(puzzle.solution[1]) : null;
+    const isSac = reply && reply.to === mv.to && VAL[moved] >= 3 && VAL[moved] > (taken ? VAL[taken] : 0);
+    if (!isSac) return null;
+    sacPiece = { n: "knight", b: "bishop", r: "rook", q: "queen" }[moved];
+  }
   const players = (game.players || []).map(p => p.rating).filter(Boolean);
   const perf = (game.perf && (game.perf.name || game.perf.key)) || game.perf || "";
   return {
@@ -571,7 +698,8 @@ function puzzleToBrilliancy(data) {
     move: pos.fullmove + (pos.turn === "w" ? ". " : "... ") + san,
     game: "Real Lichess " + (typeof perf === "string" ? perf.toLowerCase() + " " : "") + "game" +
           (players.length === 2 ? " · rated " + players[0] + " vs " + players[1] : ""),
-    caption: SAC_CAPTIONS[Math.floor(Math.random() * SAC_CAPTIONS.length)],
+    caption: sacPiece ? "Sacrifices the " + sacPiece + "! " + SAC_AFTER[Math.floor(Math.random() * SAC_AFTER.length)]
+                      : SAC_CAPTIONS[Math.floor(Math.random() * SAC_CAPTIONS.length)],
   };
 }
 
@@ -587,7 +715,8 @@ async function fillLichessBuffer() {
       if (!res.ok) throw new Error("HTTP " + res.status);
       const bril = puzzleToBrilliancy(await res.json());
       if (bril && !usedPuzzles.has(bril.id)) { usedPuzzles.add(bril.id); lichessBuffer.push(bril); }
-      lichessState = "ready ✔ (" + lichessBuffer.length + " puzzles loaded)";
+      else skipped++;
+      lichessState = "ready ✔ (" + lichessBuffer.length + " puzzles loaded, " + skipped + " skipped as not a real sac)";
       await wait(1500);   // be polite to Lichess: one request at a time, with a gap
     } catch (e) {
       lichessState = "can't reach Lichess, using famous games (" + e.message + ")"; updateStatus();
@@ -620,6 +749,11 @@ function connect() {
     const type = String(m.event || m.type || "").toLowerCase();
     const d = m.data || m;
     const display = String(d.displayType || d.label || "").toLowerCase();
+    if (type === "chat" || type === "comment") {
+      const cu = d.user || d;
+      handleChat(cu.nickname || cu.uniqueId, cu.userId || cu.uniqueId, d.comment || d.text || "");
+      return;
+    }
     const isFollow = type === "follow" || (type === "social" && display.includes("follow"));
     if (!isFollow) return;
     const u = d.user || d;
@@ -627,17 +761,49 @@ function connect() {
     addFollower(name, u.profilePictureUrl || u.profilePicture, u.userId || u.uniqueId);
   };
 }
-connect();
-fillLichessBuffer();
-updateStatus();
+// ?leaderboard = show only an always-on leaderboard box (add as a second Link source)
+const LEADERBOARD_ONLY = location.search.includes("leaderboard");
+function renderPanel() {
+  if (!LEADERBOARD_ONLY) return;
+  scores = loadScores();
+  const html = leaderboardHtml(SETTINGS.panelSize || 5);
+  stage.innerHTML = `<div class="panel"><h3>Brilliant move leaderboard</h3><div class="lead">${
+    html ? html.replace(/<h4>.*?<\/h4>/, "") : '<div class="row"><span>Guess the brilliant move in chat to get on the board!</span></div>'}</div></div>`;
+}
+if (LEADERBOARD_ONLY) {
+  document.body.classList.add("board-only");
+  renderPanel();
+  window.addEventListener("storage", e => { if (e.key === LB_KEY) renderPanel(); });
+  setInterval(renderPanel, 3000);
+} else {
+  connect();
+  fillLichessBuffer();
+  updateStatus();
+}
 
 // ---------- Testing ----------
 const TEST_NAMES = ["KnightRider", "PawnStar", "CheckMateKate", "RookieMistake", "BishopBlitz"];
 function testAlert() { addFollower(TEST_NAMES[Math.floor(Math.random()*TEST_NAMES.length)] + "_" + Math.floor(Math.random()*1000)); }
-document.addEventListener("keydown", e => { if (e.key.toLowerCase() === "t") testAlert(); });
+let fakeN = 0;
+function fakeGuess(correct) {
+  if (!guessing) return;
+  const right = [...guessing.accept][0];
+  handleChat("Viewer" + (++fakeN), "v" + fakeN, correct ? right : "Nf3");
+}
+document.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (k === "t") testAlert();
+  if (k === "c") fakeGuess(true);    // fake a correct chat guess
+  if (k === "w") fakeGuess(false);   // fake a wrong chat guess
+  if (k === "r") { resetScores(); renderPanel(); }   // reset the leaderboard
+});
 // ?green = solid green background, for Window Capture + chroma key in TikTok LIVE Studio
 if (location.search.includes("green")) document.body.style.background = "#00ff00";
-if (location.search.includes("test")) { testAlert(); setInterval(testAlert, 10000); }
+if (location.search.includes("test")) {
+  testAlert();
+  setInterval(() => { if (!busy && !queue.length) testAlert(); }, 3000);
+  setInterval(() => fakeGuess(Math.random() < 0.4), 1700);
+}
 </script>
 </body>
 </html>
