@@ -87,8 +87,9 @@
   .sparkle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
     pointer-events: none; z-index: 7; }
 
-  #status { position: fixed; left: 6px; bottom: 4px; font-size: 11px; color: rgba(255,255,255,.55);
-    text-shadow: 0 1px 2px #000; }
+  #status { position: fixed; left: 8px; top: 8px; right: 8px; font-size: 18px; font-weight: 700;
+    line-height: 1.5; color: #fff; background: rgba(0,0,0,.8); padding: 10px 12px; border-radius: 6px;
+    z-index: 99; white-space: pre-line; }
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9.1.1/assets/chessground.cburnett.css">
 </head>
@@ -294,7 +295,7 @@ const SETTINGS = {
   cardColor:   "#262421",  // card background
   textColor:   "#e8e6e3",
   realPieces:  true,       // proper chess piece images (needs internet), false = text symbols
-  showStatusText: true,   // true = shows connection status in the bottom-left corner
+  showStatusText: false,   // true = shows connection status in the bottom-left corner
   onlyOncePerUser: true,   // ignore repeat follow events from the same person this stream
 
   // Lichess: pulls a fresh sacrifice from a real game for every follow.
@@ -351,7 +352,8 @@ function setPiece(el, p) {
 const SQ = 44;
 const stage = document.getElementById("stage");
 const statusEl = document.getElementById("status");
-statusEl.style.display = SETTINGS.showStatusText ? "block" : "none";
+const showStatus = SETTINGS.showStatusText || location.search.includes("status");
+statusEl.style.display = showStatus ? "block" : "none";
 
 const queue = [];
 const seen = new Set();
@@ -541,7 +543,7 @@ function addFollower(name, avatar, id) {
 // ---------- Lichess sacrifice puzzles ----------
 const lichessBuffer = [];
 const usedPuzzles = new Set();
-let lichessState = "off";
+let lichessState = SETTINGS.useLichess ? "loading…" : "switched off";
 const SAC_CAPTIONS = [
   "Gives up material… and it's crushing!",
   "A real sacrifice from a real game!",
@@ -581,14 +583,14 @@ async function fillLichessBuffer() {
       const url = "https://lichess.org/api/puzzle/next?angle=" + encodeURIComponent(SETTINGS.lichessTheme) +
                   "&difficulty=" + encodeURIComponent(SETTINGS.lichessDifficulty);
       const res = await fetch(url, { headers: { Accept: "application/json" } });
-      if (res.status === 429) { lichessState = "Lichess busy, waiting"; await wait(60000); continue; }
+      if (res.status === 429) { lichessState = "busy, waiting a minute"; updateStatus(); await wait(60000); continue; }
       if (!res.ok) throw new Error("HTTP " + res.status);
       const bril = puzzleToBrilliancy(await res.json());
       if (bril && !usedPuzzles.has(bril.id)) { usedPuzzles.add(bril.id); lichessBuffer.push(bril); }
-      lichessState = "Lichess ready (" + lichessBuffer.length + ")";
+      lichessState = "ready ✔ (" + lichessBuffer.length + " puzzles loaded)";
       await wait(1500);   // be polite to Lichess: one request at a time, with a gap
     } catch (e) {
-      lichessState = "Lichess unavailable, using built-in moves";
+      lichessState = "can't reach Lichess, using famous games (" + e.message + ")"; updateStatus();
       await wait(30000);
     }
     updateStatus();
@@ -605,13 +607,13 @@ function pickBrilliancy() {
 
 // ---------- TikFinity connection ----------
 let wsState = "";
-function updateStatus() { statusEl.textContent = wsState + "  |  " + lichessState; }
+function updateStatus() { statusEl.textContent = "TikFinity: " + (wsState || "connecting…") + "\nLichess: " + lichessState; }
 function setStatus(t) { wsState = t; updateStatus(); }
 function connect() {
   let ws;
   try { ws = new WebSocket(SETTINGS.websocketUrl); } catch (e) { setTimeout(connect, 3000); return; }
-  ws.onopen = () => setStatus("● connected to TikFinity");
-  ws.onclose = () => { setStatus("○ waiting for TikFinity…"); setTimeout(connect, 3000); };
+  ws.onopen = () => setStatus("connected ✔");
+  ws.onclose = () => { setStatus("NOT connected (is the TikFinity app open?)"); setTimeout(connect, 3000); };
   ws.onerror = () => {};
   ws.onmessage = (msg) => {
     let m; try { m = JSON.parse(msg.data); } catch (e) { return; }
@@ -627,6 +629,7 @@ function connect() {
 }
 connect();
 fillLichessBuffer();
+updateStatus();
 
 // ---------- Testing ----------
 const TEST_NAMES = ["KnightRider", "PawnStar", "CheckMateKate", "RookieMistake", "BishopBlitz"];
