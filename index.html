@@ -362,7 +362,14 @@ const SETTINGS = {
 
   // Rarity spin
   spin: true,              // spin a rarity reel before each brilliant move
-  mythicChance: 0.04,      // chance (0.04 = 4%) of a Mythic: a famous real-life brilliancy
+  // Chances for each rarity, in percent. They don't have to add up to 100; they're used as weights.
+  rarityChances: {
+    common:    35,   // easier bishop/knight sacrifice
+    rare:      30,   // harder bishop/knight sacrifice
+    epic:      18,   // rook sacrifice
+    legendary: 13,   // queen sacrifice
+    mythic:     4,   // famous real-life brilliancy
+  },
   hardPuzzleRating: 1700,  // bishop/knight sacs from puzzles rated below this are Common, above are Rare
 
   // Leaderboard for "Guess the move"
@@ -578,8 +585,9 @@ async function runSpin(card, rarity, onLand) {
   const spin = card.querySelector(".spin"); if (!spin) return;
   const reel = spin.querySelector(".reel");
   const keys = Object.keys(RARITY), TILE = 104, LAND = 30;
-  const weights = { common: 32, rare: 30, epic: 20, legendary: 13, mythic: 5 };   // only affects how the reel looks
-  const pickTile = () => { let r = Math.random() * 100; for (const k of keys) { r -= weights[k]; if (r < 0) return k; } return "rare"; };
+  const weights = SETTINGS.rarityChances;   // the reel's tiles follow the same chances
+  const total = keys.reduce((s, k) => s + (weights[k] || 0), 0) || 1;
+  const pickTile = () => { let r = Math.random() * total; for (const k of keys) { r -= (weights[k] || 0); if (r < 0) return k; } return "rare"; };
   let win = null;
   for (let i = 0; i < LAND + 3; i++) {
     const k = i === LAND ? rarity : (i === LAND + 1 && rarity !== "mythic" && Math.random() < .45) ? "mythic" : pickTile();
@@ -802,7 +810,7 @@ function puzzleToBrilliancy(data) {
 async function fillLichessBuffer() {
   if (!SETTINGS.useLichess) return;
   while (true) {
-    if (lichessBuffer.length >= 3) { await wait(2000); continue; }
+    if (!needMorePuzzles()) { await wait(2000); continue; }
     try {
       const url = "https://lichess.org/api/puzzle/next?angle=" + encodeURIComponent(SETTINGS.lichessTheme) +
                   "&difficulty=" + encodeURIComponent(SETTINGS.lichessDifficulty);
@@ -812,7 +820,8 @@ async function fillLichessBuffer() {
       const bril = puzzleToBrilliancy(await res.json());
       if (bril && !usedPuzzles.has(bril.id)) { usedPuzzles.add(bril.id); lichessBuffer.push(bril); }
       else skipped++;
-      lichessState = "ready ✔ (" + lichessBuffer.length + " puzzles loaded, " + skipped + " skipped as not a real sac)";
+      lichessState = "ready ✔  " + ["common", "rare", "epic", "legendary"].map(k => RARITY[k].name + " " + stockOf(k)).join(" · ") +
+                     "  (" + skipped + " skipped, not a real sac)";
       await wait(1500);   // be polite to Lichess: one request at a time, with a gap
     } catch (e) {
       lichessState = "can't reach Lichess, using famous games (" + e.message + ")"; updateStatus();
@@ -822,9 +831,32 @@ async function fillLichessBuffer() {
   }
 }
 
+const LICHESS_TIERS = ["common", "rare", "epic", "legendary"];
+const stockOf = k => lichessBuffer.filter(b => b.rarity === k).length;
+function needMorePuzzles() {
+  if (lichessBuffer.length >= 16) return false;                       // don't hoard
+  if (lichessBuffer.length < 4) return true;
+  return LICHESS_TIERS.some(k => (SETTINGS.rarityChances[k] || 0) > 0 && stockOf(k) === 0);
+}
+function rollRarity() {
+  const c = SETTINGS.rarityChances, keys = Object.keys(RARITY);
+  const total = keys.reduce((s, k) => s + (c[k] || 0), 0);
+  if (!total) return "rare";
+  let r = Math.random() * total;
+  for (const k of keys) { r -= (c[k] || 0); if (r < 0) return k; }
+  return "rare";
+}
 function pickBrilliancy() {
-  const mythic = Math.random() < SETTINGS.mythicChance;
-  if (!mythic && lichessBuffer.length) return lichessBuffer.shift();
+  const want = rollRarity();
+  if (want !== "mythic" && lichessBuffer.length) {
+    // take the rolled rarity; if none is loaded yet, the closest rarity below it, then above it
+    const i = LICHESS_TIERS.indexOf(want);
+    const order = [want, ...LICHESS_TIERS.slice(0, i).reverse(), ...LICHESS_TIERS.slice(i + 1)];
+    for (const k of order) {
+      const idx = lichessBuffer.findIndex(b => b.rarity === k);
+      if (idx >= 0) return lichessBuffer.splice(idx, 1)[0];
+    }
+  }
   let i;
   do { i = Math.floor(Math.random() * BRILLIANCIES.length); } while (BRILLIANCIES.length > 1 && i === lastPick);
   lastPick = i;
