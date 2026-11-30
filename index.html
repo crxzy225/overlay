@@ -111,9 +111,8 @@
   .spin.done { opacity: 0; pointer-events: none; }
   .card.spinning .guessRow { visibility: hidden; }
   .spin .title { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
-  .reelWin { position: relative; width: 352px; height: 118px; overflow: hidden;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
-            mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%); }
+  .reelWin { position: relative; width: 352px; height: 118px; }
+  .reelClip, .marker { z-index: 2; } .marker { z-index: 3; }
   .marker { position: absolute; left: 50%; width: 0; height: 0; margin-left: -8px; z-index: 3;
     border-left: 8px solid transparent; border-right: 8px solid transparent; }
   .marker.top { top: 0; border-top: 10px solid #fff; }
@@ -133,6 +132,56 @@
   .spin .landed { text-align: center; margin-top: 14px; font-size: 20px; font-weight: 800; color: var(--rarity);
     opacity: 0; transform: translateY(6px); transition: all .3s ease-out; }
   .spin .landed.show { opacity: 1; transform: none; }
+  .spin .landed.slam { animation: slam .55s cubic-bezier(.2,1.4,.3,1) both; }
+  @keyframes slam { 0% { opacity: 0; transform: scale(3.2); filter: blur(8px); } 60% { opacity: 1; filter: none; } 100% { transform: scale(1); } }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
+  #flash { position: fixed; inset: 0; pointer-events: none; z-index: 61; opacity: 0; background: #fff; }
+
+  /* ===== Transcendent cutscene ===== */
+  #cutscene { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; display: none; }
+  #cutscene.on { display: block; }
+  #cutscene canvas.lines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; }
+  #impact { position: fixed; inset: 0; background: #000; opacity: 0; z-index: -1; pointer-events: none; }
+  #cutscene .white { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 8; }
+  #cutscene .slash { position: absolute; height: 7px; background: #000; z-index: 6; transform-origin: 0 50%;
+    box-shadow: 0 0 0 2px #fff, 0 0 14px #fff, 0 0 34px rgba(255,255,255,.9); border-radius: 4px; }
+  #cutscene .frag { position: fixed; margin: 0 !important; z-index: 4; }
+  #cutscene .bands { position: absolute; inset: -50%; z-index: 9; opacity: 0;
+    background: repeating-linear-gradient(115deg, rgba(255,77,109,.85) 0 40px, rgba(255,183,3,.85) 40px 80px,
+      rgba(42,209,163,.85) 80px 120px, rgba(61,139,253,.85) 120px 160px, rgba(232,121,249,.85) 160px 200px, transparent 200px 330px);
+    -webkit-mask-image: radial-gradient(circle at center, transparent 0, transparent 120px, #000 260px);
+            mask-image: radial-gradient(circle at center, transparent 0, transparent 120px, #000 260px); }
+  #cutscene .bands.go { animation: bandsIn .4s ease-out forwards, bandsSweep 1.1s linear infinite; }
+  @keyframes bandsIn { to { opacity: 1; } }
+  @keyframes bandsSweep { from { transform: translateX(0); } to { transform: translateX(330px); } }
+  #cutscene .crays { position: absolute; left: 50%; top: 50%; width: 1400px; height: 1400px; margin: -700px 0 0 -700px; z-index: 9;
+    background: repeating-conic-gradient(rgba(0,0,0,.07) 0deg 6deg, transparent 6deg 14deg); animation: raysSpin 8s linear infinite; }
+  #cutscene .hero { position: absolute; left: 50%; top: 46%; width: 230px; height: 230px; margin: -115px 0 0 -115px; z-index: 10; transform: scale(0); }
+  #cutscene .hero piece.pc { position: absolute; inset: 0; width: 100%; height: 100%; transition: none; }
+  #cutscene .hero piece.pc.glyph { font-size: 200px; }
+  #cutscene .hero::after { content: ""; position: absolute; inset: -40px; border-radius: 50%; z-index: -1;
+    background: radial-gradient(circle, rgba(255,255,255,1) 30%, rgba(255,255,255,0) 70%); }
+  #cutscene .ctitle { position: absolute; left: 0; right: 0; top: calc(46% + 135px); text-align: center; z-index: 11;
+    font-size: 44px; font-weight: 900; letter-spacing: .06em; font-style: italic; opacity: 0;
+    -webkit-text-stroke: 1px rgba(0,0,0,.35); }
+  #cutscene .csub { position: absolute; left: 0; right: 0; top: calc(46% + 192px); text-align: center; z-index: 11;
+    font-size: 16px; font-weight: 800; color: #111; letter-spacing: .3em; opacity: 0; }
+  .rays { position: absolute; left: 50%; top: 50%; width: 520px; height: 520px; margin: -260px 0 0 -260px;
+    pointer-events: none; z-index: 1; opacity: 0; border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg, var(--ray) 0deg 7deg, transparent 7deg 22deg);
+    -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0,0,0,.6) 35%, transparent 68%);
+            mask-image: radial-gradient(circle, #000 0%, rgba(0,0,0,.6) 35%, transparent 68%); }
+  .rays.on { animation: raysIn .5s ease-out forwards, raysSpin 6s linear infinite; }
+  .rays.rainbow { background: repeating-conic-gradient(from 0deg, #ff4d6d 0deg 6deg, transparent 6deg 15deg,
+    #ffb703 15deg 21deg, transparent 21deg 30deg, #2ad1a3 30deg 36deg, transparent 36deg 45deg,
+    #3d8bfd 45deg 51deg, transparent 51deg 60deg, #e879f9 60deg 66deg, transparent 66deg 75deg); }
+  @keyframes raysIn { to { opacity: .55; } }
+  @keyframes raysSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .shock { position: fixed; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+    border: 4px solid var(--c); pointer-events: none; z-index: 59; box-shadow: 0 0 18px var(--c); }
+  .reelWin { overflow: visible; } .reelClip { position: absolute; inset: 0; overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+            mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%); }
   .spin .landed small { display: block; font-size: 13px; font-weight: 500; color: var(--text); margin-top: 2px; }
   .odds { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px;
     font-size: 11px; color: var(--muted); max-width: 340px; }
@@ -140,6 +189,22 @@
   .spin .landed .pull { display: block; font-size: 12px; font-weight: 600; color: var(--rarity); margin-top: 3px; }
   .rarityTag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
     color: #fff; background: var(--rarity); padding: 2px 7px; border-radius: 4px; vertical-align: middle; margin-left: 6px; }
+  @keyframes rainbowGlow {
+    0%   { box-shadow: 0 0 0 2px #ff4d6d, 0 0 34px rgba(255,77,109,.7), 0 10px 30px rgba(0,0,0,.45); border-top-color: #ff4d6d; }
+    20%  { box-shadow: 0 0 0 2px #ffb703, 0 0 34px rgba(255,183,3,.7),  0 10px 30px rgba(0,0,0,.45); border-top-color: #ffb703; }
+    40%  { box-shadow: 0 0 0 2px #2ad1a3, 0 0 34px rgba(42,209,163,.7), 0 10px 30px rgba(0,0,0,.45); border-top-color: #2ad1a3; }
+    60%  { box-shadow: 0 0 0 2px #3d8bfd, 0 0 34px rgba(61,139,253,.7), 0 10px 30px rgba(0,0,0,.45); border-top-color: #3d8bfd; }
+    80%  { box-shadow: 0 0 0 2px #e879f9, 0 0 34px rgba(232,121,249,.7),0 10px 30px rgba(0,0,0,.45); border-top-color: #e879f9; }
+    100% { box-shadow: 0 0 0 2px #ff4d6d, 0 0 34px rgba(255,77,109,.7), 0 10px 30px rgba(0,0,0,.45); border-top-color: #ff4d6d; }
+  }
+  @keyframes rainbowText { to { background-position: 200% 0; } }
+  .card.transcendent { animation: rainbowGlow 2.4s linear infinite; }
+  .rainbowText { background: linear-gradient(90deg, #ff4d6d, #ffb703, #2ad1a3, #3d8bfd, #e879f9, #ff4d6d);
+    background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important;
+    animation: rainbowText 2s linear infinite; }
+  .rainbowBg { background: linear-gradient(90deg, #ff4d6d, #ffb703, #2ad1a3, #3d8bfd, #e879f9, #ff4d6d) !important;
+    background-size: 200% 100% !important; animation: rainbowText 2s linear infinite; }
+  .tile.rainbow { border-image: linear-gradient(90deg, #ff4d6d, #ffb703, #2ad1a3, #3d8bfd, #e879f9) 1; }
   .card.mythic { box-shadow: 0 0 0 2px #ff4d6d, 0 0 30px rgba(255,77,109,.55), 0 10px 30px rgba(0,0,0,.45); }
 
   .sparkle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
@@ -153,6 +218,10 @@
 </head>
 <body>
 <div id="stage"></div>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+<div id="cutscene"></div>
+<div id="impact"></div>
 <div id="status"></div>
 
 <script>
@@ -345,7 +414,9 @@ const SETTINGS = {
   playSound: true,         // short chime when the alert appears
   soundVolume: 0.18,       // 0.05 = quiet, 0.25 = loud
   soundFile: "",           // optional: link to your own sound, e.g. "move.mp3" uploaded next to index.html
-  sparkles: false,         // little burst of dots when the move lands
+  sparkles: false,         // little burst of dots when the move lands (small, for every tier)
+  effects: true,           // big celebrations for rare pulls (flash, rays, confetti, shake); bigger for rarer tiers
+  cutscene: true,          // full anime cutscene when someone pulls Transcendent
 
   // Look: change any colour here (hex codes, e.g. from a colour picker)
   accentColor: "#26c2a3",  // "!!" badge, card top edge, move text
@@ -361,6 +432,7 @@ const SETTINGS = {
   // If Lichess can't be reached, the famous brilliancies below are used instead.
   useLichess: true,
   lichessTheme: "sacrifice",       // any Lichess puzzle theme, e.g. "sacrifice", "mateIn2", "attraction"
+  lichessRequestGap: 4.5,          // seconds between Lichess requests (Lichess allows roughly 15 a minute)
   lichessDifficulty: "harder",     // easiest, easier, normal, harder, hardest
   strictSacrifice: true,           // only use puzzles where the shown move gives away a piece and it gets taken straight away
 
@@ -374,6 +446,7 @@ const SETTINGS = {
     epic:      10,   // rook sacrifice
     legendary:  1,   // queen sacrifice
     mythic:  0.03,   // famous real-life brilliancy
+    transcendent: 0.01,   // underpromotion: the only winning move is promoting to a knight, rook or bishop
   },
   hardPuzzleRating: 1700,  // bishop/knight sacs from puzzles rated below this are Common, above are Rare
 
@@ -462,10 +535,14 @@ const RARITY = {
   epic:      { name: "Epic",      color: "#a855f7", mult: 2 },
   legendary: { name: "Legendary", color: "#f0a500", mult: 3 },
   mythic:    { name: "Mythic",    color: "#ff4d6d", mult: 5 },
+  transcendent: { name: "Transcendent", color: "#e879f9", mult: 10, rainbow: true },
 };
+const CLASSIC = { name: "Classic", color: "#c9a96e", mult: 1 };   // backup famous game when Lichess is down
+const rarityInfo = k => RARITY[k] || (k === "classic" ? CLASSIC : RARITY.rare);
 const RARITY_BLURB = {
   common: "A neat little sacrifice", rare: "A slick minor-piece sacrifice", epic: "Gives up a whole rook!",
   legendary: "Sacrifices the QUEEN!", mythic: "A legendary move from chess history",
+  transcendent: "UNDERPROMOTION. The rarest move in chess.",
 };
 function rarityOdds(k) {
   const c = SETTINGS.rarityChances, total = Object.keys(RARITY).reduce((s, x) => s + (c[x] || 0), 0);
@@ -475,9 +552,9 @@ function rarityOdds(k) {
   return "1 in " + Math.round(1 / p).toLocaleString("en-GB");
 }
 function buildCard(user, bril) {
-  const rar = RARITY[bril.rarity] || RARITY.rare;
-  const spinHtml = SETTINGS.spin ? `<div class="spin"><div class="title">Pulling a brilliant move…</div>
-      <div class="reelWin"><div class="marker top"></div><div class="marker bot"></div><div class="reel"></div></div><div class="landed">${rar.name}<small>${RARITY_BLURB[bril.rarity] || ""}</small>${
+  const rar = rarityInfo(bril.rarity);
+  const spinHtml = SETTINGS.spin && bril.rarity !== "classic" ? `<div class="spin"><div class="title">Pulling a brilliant move…</div>
+      <div class="reelWin"><div class="rays"></div><div class="reelClip"><div class="reel"></div></div><div class="marker top"></div><div class="marker bot"></div></div><div class="landed">${rar.name}<small>${RARITY_BLURB[bril.rarity] || ""}</small>${
         SETTINGS.showOdds ? `<span class="pull">${/%$/.test(rarityOdds(bril.rarity)) ? rarityOdds(bril.rarity) + " chance" : "a " + rarityOdds(bril.rarity) + " pull!"}</span>` : ""}</div>${
         SETTINGS.showOdds ? `<div class="odds">${Object.keys(RARITY).map(k =>
           `<span style="--c:${RARITY[k].color}"><b>${RARITY[k].name}</b> ${rarityOdds(k)}</span>`).join("")}</div>` : ""}</div>` : "";
@@ -497,7 +574,7 @@ function buildCard(user, bril) {
     <div class="boardWrap cg-wrap"><div class="board"></div><svg class="arrows" width="352" height="352"></svg>${spinHtml}</div>
     <div class="guessRow">
       <b>Find the brilliant move!</b><span class="rarityTag">${rar.name}</span>
-      <div class="hint">${bril.flip ? "Black" : "White"} to move. Type your guess in chat, e.g. <b style="font-size:14px">Qxf7</b></div>
+      <div class="hint">${bril.flip ? "Black" : "White"} to move. Type your guess in chat, e.g. <b style="font-size:14px">${bril.promo ? "e8=R" : "Qxf7"}</b>${bril.promo ? " (say which piece!)" : ""}</div>
       <div class="timer"><i></i></div>
       <div class="guessCount">0 guesses</div>
     </div>
@@ -593,8 +670,263 @@ function chime() {
   else a.resume().then(() => playNotes(a)).catch(() => {});
 }
 
+// ================= EFFECTS =================
+const FX = (() => {
+  const cv = document.getElementById("fx"), ctx = cv.getContext("2d"), flashEl = document.getElementById("flash");
+  let parts = [], running = false, W = 0, H = 0;
+  const RAINBOW = ["#ff4d6d", "#ffb703", "#2ad1a3", "#3d8bfd", "#e879f9", "#ffffff"];
+  function size() { const d = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight;
+    cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+  size(); addEventListener("resize", size);
+  function loop() {
+    ctx.clearRect(0, 0, W, H);
+    parts = parts.filter(p => p.life > 0);
+    for (const p of parts) {
+      p.vx *= p.drag; p.vy = p.vy * p.drag + p.g; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life--;
+      const a = Math.min(1, p.life / 25);
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(p.x, p.y);
+      if (p.kind === "spark") {
+        ctx.strokeStyle = p.c; ctx.lineWidth = p.s; ctx.lineCap = "round";
+        ctx.shadowColor = p.c; ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-p.vx * 3, -p.vy * 3); ctx.stroke();
+      } else {
+        ctx.rotate(p.rot); ctx.fillStyle = p.c;
+        const flip = Math.abs(Math.cos(p.rot * 2));            // confetti "flutter"
+        ctx.fillRect(-p.s / 2, -p.s * .3 * flip, p.s, p.s * .6 * flip + 1);
+      }
+      ctx.restore();
+    }
+    if (parts.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, W, H); }
+  }
+  const go = () => { if (!running) { running = true; requestAnimationFrame(loop); } };
+  const pick = cs => cs[Math.floor(Math.random() * cs.length)];
+  return {
+    RAINBOW,
+    burst(x, y, n, colors, power = 1) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, sp = (3 + Math.random() * 9) * power;
+        parts.push({ kind: "spark", x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: .12, drag: .94,
+          s: 2 + Math.random() * 2.5, c: pick(colors), life: 40 + Math.random() * 30, rot: 0, vr: 0 });
+      }
+      go();
+    },
+    confetti(x, y, n, colors, power = 1) {
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (Math.random() - .5) * 2.2, sp = (5 + Math.random() * 10) * power;
+        parts.push({ kind: "conf", x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: .22, drag: .975,
+          s: 6 + Math.random() * 7, c: pick(colors), life: 110 + Math.random() * 80, rot: Math.random() * 6, vr: (Math.random() - .5) * .35 });
+      }
+      go();
+    },
+    rain(ms, colors, perFrame = 3) {
+      const end = performance.now() + ms;
+      const tick = () => {
+        for (let i = 0; i < perFrame; i++)
+          parts.push({ kind: "conf", x: Math.random() * W, y: -10, vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3,
+            g: .05, drag: .995, s: 6 + Math.random() * 7, c: pick(colors), life: 200, rot: Math.random() * 6, vr: (Math.random() - .5) * .3 });
+        go();
+        if (performance.now() < end) requestAnimationFrame(tick);
+      };
+      tick();
+    },
+    flash(color = "#fff", strength = .9, ms = 450) {
+      flashEl.style.background = color;
+      flashEl.animate([{ opacity: strength }, { opacity: 0 }], { duration: ms, easing: "ease-out" });
+    },
+    shock(x, y, color, size = 9, ms = 650, delay = 0) {
+      const s = document.createElement("div"); s.className = "shock";
+      s.style.left = x + "px"; s.style.top = y + "px"; s.style.setProperty("--c", color);
+      document.body.appendChild(s);
+      s.animate([{ transform: "scale(.2)", opacity: 1 }, { transform: `scale(${size})`, opacity: 0 }],
+        { duration: ms, delay, easing: "cubic-bezier(.2,.7,.3,1)", fill: "both" }).finished.then(() => s.remove());
+    },
+    shake(el, strength = 6, ms = 500) {
+      const k = []; const steps = 10;
+      for (let i = 0; i <= steps; i++) { const f = 1 - i / steps;
+        k.push({ transform: `translate(${(Math.random() - .5) * 2 * strength * f}px, ${(Math.random() - .5) * 2 * strength * f}px)` }); }
+      k[k.length - 1] = { transform: "translate(0,0)" };
+      el.animate(k, { duration: ms, easing: "linear", composite: "add" });
+    },
+  };
+})();
+const centreOf = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+
+// ================= TRANSCENDENT CUTSCENE =================
+async function transcendentCutscene(card, tile) {
+  const L = document.getElementById("cutscene");
+  const impact = document.getElementById("impact");
+  L.innerHTML = `<canvas class="lines"></canvas><div class="white"></div>
+    <div class="crays"></div><div class="bands"></div>
+    <div class="hero cg-wrap"><piece></piece></div><div class="ctitle rainbowText">TRANSCENDENT</div><div class="csub">UNDERPROMOTION</div>`;
+  L.classList.add("on");
+  const W = innerWidth, H = innerHeight;
+  const cr = card.getBoundingClientRect(), t = centreOf(tile);
+
+  // anime speed lines, redrawn every frame while active
+  const cv = L.querySelector("canvas.lines"), g = cv.getContext("2d");
+  cv.width = W; cv.height = H;
+  let lines = null;   // {cx, cy, color}
+  const drawLines = () => {
+    if (!lines) { g.clearRect(0, 0, W, H); return; }
+    g.clearRect(0, 0, W, H); g.fillStyle = lines.color;
+    const R = Math.hypot(W, H);
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2, w = .004 + Math.random() * .012, inner = lines.inner + Math.random() * 60;
+      g.beginPath();
+      g.moveTo(lines.cx + Math.cos(a) * inner, lines.cy + Math.sin(a) * inner);
+      g.lineTo(lines.cx + Math.cos(a - w) * R, lines.cy + Math.sin(a - w) * R);
+      g.lineTo(lines.cx + Math.cos(a + w) * R, lines.cy + Math.sin(a + w) * R);
+      g.closePath(); g.fill();
+    }
+    requestAnimationFrame(drawLines);
+  };
+
+  // 1. ZOOM into the tile with speed lines
+  const ox = t.x - cr.left, oy = t.y - cr.top;
+  card.style.transformOrigin = `${ox}px ${oy}px`;
+  lines = { cx: t.x, cy: t.y, color: "rgba(255,255,255,.75)", inner: 150 }; drawLines();
+  const zoom = card.animate([{ transform: "scale(1)" }, { transform: "scale(2.3)" }],
+    { duration: 650, easing: "cubic-bezier(.6,0,.9,.5)", fill: "forwards" });
+  await zoom.finished;
+
+  // 2. IMPACT FRAME: inverted, high contrast, black background
+  impact.style.opacity = 1;
+  card.style.filter = "invert(1) grayscale(1) contrast(2.2)";
+  lines.color = "rgba(255,255,255,.55)"; lines.inner = 220;
+  FX.shake(card, 10, 300);
+
+  // 3. SLASHES along three lines across the card
+  const slashLines = [[0, .30, 1, .60], [.35, 0, .65, 1], [0, .78, 1, .22]];
+  for (const [x1, y1, x2, y2] of slashLines) {
+    const ax = cr.left + x1 * cr.width, ay = cr.top + y1 * cr.height, bx = cr.left + x2 * cr.width, by = cr.top + y2 * cr.height;
+    const ang = Math.atan2(by - ay, bx - ax), ext = 400;
+    const s = document.createElement("div"); s.className = "slash";
+    s.style.left = (ax - Math.cos(ang) * ext) + "px"; s.style.top = (ay - Math.sin(ang) * ext - 3) + "px";
+    s.style.width = (Math.hypot(bx - ax, by - ay) + ext * 2) + "px"; s.style.transform = `rotate(${ang}rad) scaleX(0)`;
+    L.appendChild(s);
+    s.animate([{ transform: `rotate(${ang}rad) scaleX(0)` }, { transform: `rotate(${ang}rad) scaleX(1)` }],
+      { duration: 110, easing: "ease-in", fill: "forwards" });
+    await wait(140);
+  }
+  await wait(160);
+
+  // 4. SHATTER: cut the card into pieces along the slashes and blast them apart
+  const polys = [
+    "0% 0%, 35% 0%, 48% 44%, 0% 30%", "35% 0%, 100% 0%, 100% 22%, 58% 41%, 48% 44%",
+    "100% 22%, 100% 60%, 54% 47%, 58% 41%", "48% 44%, 54% 47%, 100% 60%, 100% 100%, 65% 100%",
+    "0% 30%, 48% 44%, 65% 100%, 30% 100%, 0% 78%", "0% 78%, 30% 100%, 0% 100%",
+  ];
+  const frags = polys.map((poly, i) => {
+    const f = card.cloneNode(true);
+    f.classList.add("frag");
+    Object.assign(f.style, { left: cr.left + "px", top: cr.top + "px", width: cr.width + "px", boxSizing: "border-box",
+      transform: "scale(2.3)", transformOrigin: `${ox}px ${oy}px`, clipPath: `polygon(${poly})`, animation: "none", transition: "none" });
+    f.style.filter = "invert(1) grayscale(1) contrast(2.2)";
+    L.appendChild(f);
+    return f;
+  });
+  card.style.visibility = "hidden";
+  L.querySelectorAll(".slash").forEach(s => s.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }));
+  frags.forEach((f, i) => {
+    const a = (i / frags.length) * Math.PI * 2 + Math.random() * .6, d = 500 + Math.random() * 300;
+    f.animate([{ transform: "scale(2.3) translate(0,0) rotate(0deg)", opacity: 1 },
+               { transform: `scale(2.3) translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) rotate(${(Math.random() - .5) * 120}deg)`, opacity: 0 }],
+      { duration: 750, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+  });
+  await wait(260);
+
+  // 5. EXPLODE INTO WHITE
+  await L.querySelector(".white").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, fill: "forwards", easing: "ease-out" }).finished;
+  lines = null; impact.style.opacity = 0; frags.forEach(f => f.remove());
+
+  // 6. THE PAWN, with rainbow bands sweeping across the screen
+  const hero = L.querySelector(".hero"), hp = hero.querySelector("piece");
+  setPiece(hp, "p");
+  L.querySelector(".bands").classList.add("go");
+  hero.animate([{ transform: "scale(0) rotate(-20deg)" }, { transform: "scale(1.25) rotate(4deg)", offset: .7 }, { transform: "scale(1) rotate(0)" }],
+    { duration: 520, easing: "cubic-bezier(.2,1.4,.4,1)", fill: "forwards" });
+  lines = { cx: W / 2, cy: H * .46, color: "rgba(0,0,0,.10)", inner: 150 }; drawLines();
+  await wait(700);
+
+  // 7. FLICK through every piece, faster and faster, then snap back to the pawn
+  const cycle = ["n", "b", "r", "q", "k"];
+  let delay = 170, i = 0;
+  while (delay > 38) {
+    setPiece(hp, cycle[i++ % cycle.length]);
+    hp.animate([{ transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: Math.max(delay, 60) });
+    await wait(delay);
+    delay *= .86;
+  }
+  setPiece(hp, "p");
+  hero.animate([{ transform: "scale(1.6)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(.2,1.6,.4,1)" });
+  FX.burst(W / 2, H * .46, 120, FX.RAINBOW, 1.4);
+
+  // 8. TITLE SLAM
+  L.querySelector(".ctitle").animate([{ opacity: 0, transform: "scale(3) skewX(-12deg)", filter: "blur(6px)" },
+    { opacity: 1, transform: "scale(1) skewX(-12deg)", filter: "blur(0)" }], { duration: 420, easing: "cubic-bezier(.2,1.3,.4,1)", fill: "forwards" });
+  await wait(250);
+  L.querySelector(".csub").animate([{ opacity: 0, letterSpacing: ".8em" }, { opacity: 1, letterSpacing: ".3em" }], { duration: 500, fill: "forwards" });
+  await wait(1500);
+
+  // 9. BACK TO THE CARD
+  card.style.filter = ""; card.style.visibility = "";
+  zoom.cancel(); card.style.transformOrigin = "";
+  lines = null;
+  await L.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 550, easing: "ease-in", fill: "forwards" }).finished;
+  L.classList.remove("on"); L.innerHTML = ""; L.getAnimations().forEach(a => a.cancel());
+}
+
+// celebration when the reel lands, scaled to the tier
+function celebrateLand(rarity, tile, card, spin) {
+  if (!SETTINGS.effects) return;
+  const { x, y } = centreOf(tile), c = (RARITY[rarity] || RARITY.rare).color;
+  const rays = spin.querySelector(".rays");
+  switch (rarity) {
+    case "rare":
+      FX.burst(x, y, 25, [c, "#fff"], .7); break;
+    case "epic":
+      FX.burst(x, y, 45, [c, "#fff"], .9); FX.shock(x, y, c, 7); break;
+    case "legendary":
+      rays.style.setProperty("--ray", "rgba(255,190,40,.55)"); rays.classList.add("on");
+      FX.flash("#ffd166", .35, 400); FX.burst(x, y, 70, [c, "#ffe08a", "#fff"], 1.1);
+      FX.shock(x, y, c, 9); FX.confetti(x, y, 40, [c, "#ffe08a", "#fff"], .8); FX.shake(card, 5, 450); break;
+    case "mythic":
+      rays.style.setProperty("--ray", "rgba(255,77,109,.6)"); rays.classList.add("on");
+      FX.flash("#ff4d6d", .6, 550); FX.burst(x, y, 110, [c, "#ff9fb0", "#fff"], 1.3);
+      FX.shock(x, y, c, 10); FX.shock(x, y, "#fff", 7, 600, 120);
+      FX.confetti(x, y, 90, [c, "#ff9fb0", "#fff", "#ffb703"], 1.1); FX.shake(card, 9, 650);
+      FX.rain(2000, [c, "#ff9fb0", "#fff"], 2); break;
+    case "transcendent":
+      rays.classList.add("rainbow", "on");
+      if (!SETTINGS.cutscene) FX.flash("#fff", 1, 700);
+      FX.burst(x, y, 180, FX.RAINBOW, 1.6);
+      FX.shock(x, y, "#ff4d6d", 12, 800); FX.shock(x, y, "#2ad1a3", 10, 800, 150); FX.shock(x, y, "#e879f9", 14, 900, 300);
+      FX.confetti(x, y, 160, FX.RAINBOW, 1.4); FX.shake(card, 14, 900);
+      FX.rain(4500, FX.RAINBOW, 4);
+      setTimeout(() => { FX.burst(x, y, 90, FX.RAINBOW, 1.2); FX.shake(card, 7, 400); }, 650);
+      break;
+  }
+}
+// celebration when the brilliant move lands on the board
+function celebrateMove(rarity, squareEl, card) {
+  if (!SETTINGS.effects || !squareEl) return;
+  const { x, y } = centreOf(squareEl), acc = SETTINGS.accentColor;
+  if (rarity === "transcendent") {
+    FX.flash("#fff", .8, 500); FX.burst(x, y, 140, FX.RAINBOW, 1.3); FX.confetti(x, y, 80, FX.RAINBOW, 1.1);
+    FX.shock(x, y, "#e879f9", 10, 700); FX.shake(card, 10, 600); FX.rain(3000, FX.RAINBOW, 3);
+  } else if (rarity === "mythic") {
+    FX.burst(x, y, 80, ["#ff4d6d", acc, "#fff"], 1.1); FX.shock(x, y, "#ff4d6d", 8); FX.shake(card, 6, 450);
+  } else if (rarity === "legendary") {
+    FX.burst(x, y, 55, ["#f0a500", acc, "#fff"], 1); FX.shock(x, y, acc, 6);
+  } else if (rarity === "epic") {
+    FX.burst(x, y, 35, [acc, "#fff"], .8);
+  } else {
+    FX.burst(x, y, 18, [acc, "#fff"], .6);
+  }
+}
+
 // Rarity reel: random tiles, ending on the real result, overshooting slightly then settling back
-const RARITY_PIECE = { common: "N", rare: "B", epic: "R", legendary: "Q", mythic: "K" };
+const RARITY_PIECE = { common: "N", rare: "B", epic: "R", legendary: "Q", mythic: "K", transcendent: "P" };
 const hexGlow = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 async function runSpin(card, rarity, onLand) {
   const spin = card.querySelector(".spin"); if (!spin) return;
@@ -605,9 +937,12 @@ async function runSpin(card, rarity, onLand) {
   const pickTile = () => { let r = Math.random() * total; for (const k of keys) { r -= (weights[k] || 0); if (r < 0) return k; } return "rare"; };
   let win = null;
   for (let i = 0; i < LAND + 3; i++) {
-    const k = i === LAND ? rarity : (i === LAND + 1 && rarity !== "mythic" && Math.random() < .45) ? "mythic" : pickTile();
+    const k = i === LAND ? rarity
+      : (rarity === "transcendent" && i === LAND - 1) ? "mythic"                       // the fake-stop tile
+      : (i === LAND + 1 && rarity !== "mythic" && Math.random() < .45) ? "mythic" : pickTile();
     const t = document.createElement("div"); t.className = "tile";
     t.style.setProperty("--c", RARITY[k].color); t.style.setProperty("--glow", hexGlow(RARITY[k].color, .55));
+    if (RARITY[k].rainbow) t.classList.add("rainbow");
     const pc = document.createElement("piece"); setPiece(pc, RARITY_PIECE[k]); t.appendChild(pc);
     const l = document.createElement("div"); l.className = "lbl"; l.textContent = RARITY[k].name; t.appendChild(l);
     reel.appendChild(t);
@@ -616,18 +951,35 @@ async function runSpin(card, rarity, onLand) {
   const centre = -(LAND * TILE + 48 - 176);
   const endX = centre + (Math.random() - .5) * 60;            // stop somewhere on the winning tile
   const over = endX - 10 - Math.random() * 14;                // run a little past...
-  await reel.animate([{ transform: "translateX(0)" }, { transform: `translateX(${over}px)` }],
-    { duration: 3300, easing: "cubic-bezier(.1,.7,.18,1)", fill: "forwards" }).finished;
+  const big = SETTINGS.effects && ["legendary", "mythic", "transcendent"].includes(rarity);
+  if (SETTINGS.effects && rarity === "transcendent") {
+    // FAKE STOP: seem to land on the tile before (a Mythic!), hold... then lurch onto Transcendent
+    const fake = endX + TILE;
+    await reel.animate([{ transform: "translateX(0)" }, { transform: `translateX(${fake}px)` }],
+      { duration: 4200, easing: "cubic-bezier(.08,.75,.12,1)", fill: "forwards" }).finished;
+    await wait(900);
+    await reel.animate([{ transform: `translateX(${fake}px)` }, { transform: `translateX(${fake + 6}px)` }, { transform: `translateX(${over}px)` }],
+      { duration: 520, easing: "cubic-bezier(.5,0,.3,1.4)", fill: "forwards" }).finished;
+  } else {
+    await reel.animate([{ transform: "translateX(0)" }, { transform: `translateX(${over}px)` }],
+      { duration: big ? 4300 : 3300, easing: big ? "cubic-bezier(.08,.75,.1,1)" : "cubic-bezier(.1,.7,.18,1)", fill: "forwards" }).finished;
+  }
   await reel.animate([{ transform: `translateX(${over}px)` }, { transform: `translateX(${endX}px)` }],
     { duration: 380, easing: "ease-out", fill: "forwards" }).finished;   // ...and settle back
   win.classList.add("win"); reel.classList.add("settled");
-  spin.querySelector(".landed").classList.add("show");
+  if (SETTINGS.effects && SETTINGS.cutscene && rarity === "transcendent") {
+    await wait(250);
+    await transcendentCutscene(card, win);
+  }
+  const landed = spin.querySelector(".landed");
+  landed.classList.add("show"); if (big) landed.classList.add("slam");
   if (onLand) onLand();
+  celebrateLand(rarity, win, card, spin);
   await wait(bril_landPause(rarity));
   spin.classList.add("done");
   await wait(350);
 }
-const bril_landPause = r => (r === "mythic" || r === "legendary" ? 1800 : 1100);
+const bril_landPause = r => (r === "transcendent" ? 3400 : r === "mythic" ? 2600 : r === "legendary" ? 2000 : 1100);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -635,20 +987,26 @@ async function showNext() {
   if (busy || !queue.length) return;
   busy = true;
   const user = queue.shift();
-  const bril = pickBrilliancy();
+  const bril = await pickBrilliancy();
   if (!bril.after) bril.after = ChessLite.placement(ChessLite.apply(ChessLite.fromFen(bril.fen), ChessLite.uci(bril.from + bril.to)));
   const { card, wrap, mover, flip } = buildCard(user, bril);
-  const rar = RARITY[bril.rarity] || RARITY.rare;
+  const rar = rarityInfo(bril.rarity);
   const revealRarity = () => {
     card.style.setProperty("--rarity", rar.color);
     if (bril.rarity === "mythic") card.classList.add("mythic");
+    if (rar.rainbow) {
+      card.classList.add("transcendent");
+      card.querySelectorAll(".rarityTag").forEach(t => t.classList.add("rainbowBg"));
+      const l = card.querySelector(".landed"); if (l) l.firstChild && l.classList.add("rainbowText");
+    }
   };
-  if (SETTINGS.spin) card.classList.add("spinning"); else revealRarity();
+  const doSpin = SETTINGS.spin && bril.rarity !== "classic";
+  if (doSpin) card.classList.add("spinning"); else revealRarity();
   stage.appendChild(card);
   await wait(30);
   card.classList.add("show");
   chime();
-  if (SETTINGS.spin) { await runSpin(card, bril.rarity, revealRarity); card.classList.remove("spinning"); }
+  if (doSpin) { await runSpin(card, bril.rarity, revealRarity); card.classList.remove("spinning"); }
 
   // ---- Guess the move ----
   let round = null;
@@ -698,6 +1056,7 @@ async function showNext() {
   badge.style.top = Math.max(y - 8, 1) + "px";
   wrap.appendChild(badge);
   requestAnimationFrame(() => badge.classList.add("pop"));
+  celebrateMove(bril.rarity, wrap.querySelector(`.sq[data-sq="${bril.to}"]`), card);
   if (SETTINGS.sparkles) sparkles(wrap, bril.to, flip);
 
   await wait(Math.max(SETTINGS.showSeconds * 1000 - 2500, 1500));
@@ -745,8 +1104,10 @@ function startGuessRound(bril, card) {
   const san = bril.move.replace(/^\d+\.(\.\.)?\s*/, "");
   const sanN = norm(san);
   const piece = /^[KQRBN]/.test(san) ? san[0].toLowerCase() : "";
-  const accept = new Set([sanN, bril.from + bril.to, bril.from + bril.to + (bril.promo || ""), piece + bril.to]);
-  if (!piece && san.includes("x")) accept.add(san[0] + bril.to);   // pawn capture written like "ed5"
+  const accept = new Set(bril.promo
+    ? [sanN, bril.from + bril.to + bril.promo, bril.to + bril.promo]     // promotions: must say which piece (e.g. b8=N)
+    : [sanN, bril.from + bril.to, piece + bril.to]);
+  if (!piece && san.includes("x")) accept.add(san[0] + bril.to + (bril.promo || ""));   // pawn capture written like "ed5"
   guessing = { accept, seen: new Set(), correct: [], count: 0, card };
   return guessing;
 }
@@ -772,8 +1133,49 @@ function addFollower(name, avatar, id) {
 }
 
 // ---------- Lichess sacrifice puzzles ----------
+// Puzzle stock is saved in the browser, so a refresh doesn't start empty or hammer Lichess
+const STOCK_KEY = "brilliantMoveStock";
 const lichessBuffer = [];
 const usedPuzzles = new Set();
+try {
+  const s = JSON.parse(localStorage.getItem(STOCK_KEY) || "null");
+  if (s && Array.isArray(s.buffer)) {
+    (s.used || []).forEach(id => usedPuzzles.add(id));
+    s.buffer.filter(b => b && b.id && b.fen && b.rarity).forEach(b => lichessBuffer.push(b));
+  }
+} catch (e) {}
+// Archive: every good puzzle ever fetched, kept for when Lichess is unavailable
+const ARCHIVE_KEY = "brilliantMoveArchive", ARCHIVE_MAX = 3000;
+const archive = new Map();
+try { (JSON.parse(localStorage.getItem(ARCHIVE_KEY) || "[]")).forEach(b => b && b.id && b.fen && archive.set(b.id, b)); } catch (e) {}
+lichessBuffer.forEach(b => archive.set(b.id, b));
+const shownThisSession = new Set();
+let lastArchiveId = null;
+let archiveTimer = null;
+function archivePuzzle(b) {
+  if (!b || !b.id || archive.has(b.id)) return;
+  archive.set(b.id, b);
+  while (archive.size > ARCHIVE_MAX) archive.delete(archive.keys().next().value);   // drop the oldest
+  clearTimeout(archiveTimer);
+  archiveTimer = setTimeout(() => { try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify([...archive.values()])); } catch (e) {} }, 1500);
+}
+function fromArchive(want) {
+  if (!archive.size) return null;
+  const i = LICHESS_TIERS.indexOf(want);
+  const order = i < 0 ? LICHESS_TIERS : [want, ...LICHESS_TIERS.slice(0, i).reverse(), ...LICHESS_TIERS.slice(i + 1)];
+  const all = [...archive.values()];
+  const any = arr => arr.length ? { ...arr[Math.floor(Math.random() * arr.length)] } : null;
+  for (const k of order) {                      // first: puzzles not shown yet this stream
+    const r = any(all.filter(b => b.rarity === k && !shownThisSession.has(b.id))); if (r) return r;
+  }
+  for (const k of order) {                      // all shown already: allow a repeat, but not the one just shown
+    const r = any(all.filter(b => b.rarity === k && b.id !== lastArchiveId)); if (r) return r;
+  }
+  return any(all);
+}
+function saveStock() {
+  try { localStorage.setItem(STOCK_KEY, JSON.stringify({ buffer: lichessBuffer, used: [...usedPuzzles].slice(-800) })); } catch (e) {}
+}
 let lichessState = SETTINGS.useLichess ? "loading…" : "switched off";
 const SAC_CAPTIONS = [
   "Gives up material… and it's crushing!",
@@ -785,7 +1187,9 @@ const SAC_CAPTIONS = [
 
 const SAC_AFTER = ["And it's winning.", "The engine loves it.", "Looks crazy, works perfectly.", "Brutal."];
 let skipped = 0;
-function puzzleToBrilliancy(data) {
+let lichessDown = false;     // true after a failed request, false again after a good one
+const PROMO_NAME = { n: "knight", b: "bishop", r: "rook" };
+function puzzleToBrilliancy(data, underPromotionOnly) {
   const { game, puzzle } = data;
   if (!puzzle || !puzzle.solution || !puzzle.solution.length) return null;
   const pos = puzzle.fen ? ChessLite.fromFen(puzzle.fen) : ChessLite.fromPgn(game.pgn);
@@ -793,9 +1197,11 @@ function puzzleToBrilliancy(data) {
   const legal = ChessLite.legalMoves(pos).some(m => m.from === mv.from && m.to === mv.to);
   if (!legal) return null;
   const san = ChessLite.toSan(pos, mv);
+  const under = mv.promo && mv.promo !== "q";          // promoting to knight/rook/bishop = Transcendent
+  if (underPromotionOnly && !under) return null;
   // Strict mode: the move must give away a piece (not a pawn) and the opponent must take it next move
   let sacPiece = null;
-  if (SETTINGS.strictSacrifice) {
+  if (SETTINGS.strictSacrifice && !under) {
     const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
     const moved = (mv.promo || pos.board[mv.from]).toLowerCase();
     const taken = pos.board[mv.to] ? pos.board[mv.to].toLowerCase() : null;
@@ -808,7 +1214,7 @@ function puzzleToBrilliancy(data) {
   const perf = (game.perf && (game.perf.name || game.perf.key)) || game.perf || "";
   return {
     id: puzzle.id,
-    rarity: sacPiece === "queen" ? "legendary" : sacPiece === "rook" ? "epic"
+    rarity: under ? "transcendent" : sacPiece === "queen" ? "legendary" : sacPiece === "rook" ? "epic"
           : (puzzle.rating || 0) >= SETTINGS.hardPuzzleRating ? "rare" : "common",
     fen: ChessLite.placement(pos),
     from: mv.from, to: mv.to, promo: mv.promo,
@@ -817,43 +1223,103 @@ function puzzleToBrilliancy(data) {
     move: pos.fullmove + (pos.turn === "w" ? ". " : "... ") + san,
     game: "Real Lichess " + (typeof perf === "string" ? perf.toLowerCase() + " " : "") + "game" +
           (players.length === 2 ? " · rated " + players[0] + " vs " + players[1] : ""),
-    caption: sacPiece ? "Sacrifices the " + sacPiece + "! " + SAC_AFTER[Math.floor(Math.random() * SAC_AFTER.length)]
+    caption: under ? "Promotes to a " + PROMO_NAME[mv.promo] + " instead of a queen. Only move that wins!" : sacPiece ? "Sacrifices the " + sacPiece + "! " + SAC_AFTER[Math.floor(Math.random() * SAC_AFTER.length)]
                       : SAC_CAPTIONS[Math.floor(Math.random() * SAC_CAPTIONS.length)],
   };
 }
 
+let batchMode = null;
+let limitedCount = 0;    // how many 429s in a row: we back off longer each time
+// Optional Lichess token, given in the overlay address as ?token=... (never put it in the file itself)
+const LICHESS_TOKEN = new URLSearchParams(location.search).get("token") || "";   // null = not tried yet, true = batch endpoint works, false = use one-at-a-time
+function addPuzzle(data, underOnly) {
+  const bril = puzzleToBrilliancy(data, underOnly);
+  if (bril) archivePuzzle(bril);
+  if (bril && !usedPuzzles.has(bril.id) && !lichessBuffer.some(b => b.id === bril.id)) { lichessBuffer.push(bril); return true; }
+  skipped++; return false;
+}
+function readyText() {
+  return "ready ✔  archive " + archive.size + " · " + LICHESS_TIERS.map(k => RARITY[k].name + " " + stockOf(k)).join(" · ") +
+         "  (" + skipped + " skipped, not a real sac" + (batchMode ? ", batch mode" : "") + (LICHESS_TOKEN ? ", using token" : "") + ")";
+}
 async function fillLichessBuffer() {
   if (!SETTINGS.useLichess) return;
   while (true) {
     if (!needMorePuzzles()) { await wait(2000); continue; }
     try {
-      const url = "https://lichess.org/api/puzzle/next?angle=" + encodeURIComponent(SETTINGS.lichessTheme) +
-                  "&difficulty=" + encodeURIComponent(SETTINGS.lichessDifficulty);
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
-      if (res.status === 429) { lichessState = "busy, waiting a minute"; updateStatus(); await wait(60000); continue; }
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const bril = puzzleToBrilliancy(await res.json());
-      if (bril && !usedPuzzles.has(bril.id)) { usedPuzzles.add(bril.id); lichessBuffer.push(bril); }
-      else skipped++;
-      lichessState = "ready ✔  " + ["common", "rare", "epic", "legendary"].map(k => RARITY[k].name + " " + stockOf(k)).join(" · ") +
-                     "  (" + skipped + " skipped, not a real sac)";
-      await wait(1500);   // be polite to Lichess: one request at a time, with a gap
+      fetchCount++;
+      const wantUnder = (SETTINGS.rarityChances.transcendent || 0) > 0 && stockOf("transcendent") === 0 && fetchCount % 3 === 0;
+      const angle = encodeURIComponent(wantUnder ? "underPromotion" : SETTINGS.lichessTheme);
+      const diff = "difficulty=" + encodeURIComponent(SETTINGS.lichessDifficulty);
+      const useBatch = batchMode !== false;
+      const url = useBatch
+        ? `https://lichess.org/api/puzzle/batch/${angle}?nb=${wantUnder ? 15 : 50}&${diff}`   // many puzzles in one request
+        : `https://lichess.org/api/puzzle/next?angle=${angle}&${diff}`;
+      const headers = { Accept: "application/json" };
+      if (LICHESS_TOKEN) headers.Authorization = "Bearer " + LICHESS_TOKEN;
+      // ask Lichess, with a 20s time limit and a live status
+      const ctrl = new AbortController(), started = Date.now();
+      const label = useBatch ? "batch" : "single";
+      const tick = setInterval(() => { lichessState = "asking Lichess (" + label + (LICHESS_TOKEN ? ", token" : "") + ")… " +
+        Math.round((Date.now() - started) / 1000) + "s  (archive " + archive.size + ", stock " + lichessBuffer.length + ")"; updateStatus(); }, 1000);
+      const timer = setTimeout(() => ctrl.abort(), 20000);
+      let res;
+      try { res = await fetch(url, { headers, signal: ctrl.signal }); }
+      catch (err) {
+        clearInterval(tick); clearTimeout(timer);
+        if (ctrl.signal.aborted) {
+          if (useBatch) { batchMode = false; lichessState = "batch request timed out, switching to one at a time"; updateStatus(); continue; }
+          throw new Error("no answer from Lichess after 20s");
+        }
+        throw err;
+      }
+      clearInterval(tick); clearTimeout(timer);
+      if (res.status === 429) {
+        limitedCount++;
+        const mins = Math.min(5, Math.pow(2, limitedCount - 1));   // 1, 2, 4, 5, 5... minutes
+        lichessState = "rate-limited by Lichess, backing off " + mins + " min (" + lichessBuffer.length + " in stock, " + archive.size + " in archive, attempt " + limitedCount + ")";
+        updateStatus(); await wait(mins * 60000 + 1000); continue;
+      }
+      limitedCount = 0;
+      if (!res.ok) {
+        if (useBatch && res.status >= 400 && res.status < 500) {   // batch not allowed: switch modes
+          batchMode = false; lichessState = "batch not allowed (HTTP " + res.status + "), switching to one at a time"; updateStatus(); continue;
+        }
+        throw new Error("HTTP " + res.status);
+      }
+      lichessDown = false;
+      const json = await res.json();
+      if (useBatch) {
+        const list = Array.isArray(json) ? json : (json.puzzles || []);
+        if (!list.length) { batchMode = false; continue; }
+        batchMode = true;
+        list.forEach(d => addPuzzle(d, wantUnder));
+      } else addPuzzle(json, wantUnder);
+      saveStock();
+      lichessState = readyText();
+      updateStatus();
+      // batch: one big request, then a long pause; one-at-a-time: a short gap
+      await wait(useBatch ? 20000 : Math.max(3, SETTINGS.lichessRequestGap) * 1000);
     } catch (e) {
-      lichessState = "can't reach Lichess, using famous games (" + e.message + ")"; updateStatus();
-      await wait(30000);
+      lichessDown = true;
+      lichessState = "can't reach Lichess (" + e.message + "), using archive of " + archive.size + ", retrying in 15s"; updateStatus();
+      await wait(15000);
     }
     updateStatus();
   }
 }
 
-const LICHESS_TIERS = ["common", "rare", "epic", "legendary"];
+const LICHESS_TIERS = ["common", "rare", "epic", "legendary", "transcendent"];
+let fetchCount = 0;
 const stockOf = k => lichessBuffer.filter(b => b.rarity === k).length;
 function needMorePuzzles() {
-  if (lichessBuffer.length >= 16) return false;                       // don't hoard
-  if (lichessBuffer.length < 4) return true;
+  if (lichessBuffer.length >= (batchMode ? 40 : 12)) return false;   // don't hoard
+  if (lichessBuffer.length < 5) return true;
   return LICHESS_TIERS.some(k => (SETTINGS.rarityChances[k] || 0) > 0 && stockOf(k) === 0);
 }
+let forcedRarity = null;   // testing: number keys 1-6 force the next pull
 function rollRarity() {
+  if (forcedRarity) { const f = forcedRarity; forcedRarity = null; return f; }
   const c = SETTINGS.rarityChances, keys = Object.keys(RARITY);
   const total = keys.reduce((s, k) => s + (c[k] || 0), 0);
   if (!total) return "rare";
@@ -861,21 +1327,33 @@ function rollRarity() {
   for (const k of keys) { r -= (c[k] || 0); if (r < 0) return k; }
   return "rare";
 }
-function pickBrilliancy() {
+async function pickBrilliancy() {
   const want = rollRarity();
+  const blocked = () => lichessDown || limitedCount > 0;
+  if (want !== "mythic" && SETTINGS.useLichess && !lichessBuffer.length) {
+    // fresh stock empty: if Lichess is blocked and the archive has puzzles, don't wait at all;
+    // otherwise (just loading) wait up to 30s for a fresh one
+    const canArchive = () => !!fromArchive(want);
+    for (let t = 0; t < 60 && !lichessBuffer.length && !(blocked() && canArchive()) && !lichessDown; t++) await wait(500);
+  }
   if (want !== "mythic" && lichessBuffer.length) {
     // take the rolled rarity; if none is loaded yet, the closest rarity below it, then above it
     const i = LICHESS_TIERS.indexOf(want);
     const order = [want, ...LICHESS_TIERS.slice(0, i).reverse(), ...LICHESS_TIERS.slice(i + 1)];
     for (const k of order) {
       const idx = lichessBuffer.findIndex(b => b.rarity === k);
-      if (idx >= 0) return lichessBuffer.splice(idx, 1)[0];
+      if (idx >= 0) { const b = lichessBuffer.splice(idx, 1)[0]; usedPuzzles.add(b.id); shownThisSession.add(b.id); saveStock(); return b; }
     }
+  }
+  if (want !== "mythic") {
+    const a = fromArchive(want);              // quietly reuse a saved puzzle
+    if (a) { shownThisSession.add(a.id); lastArchiveId = a.id; return a; }
   }
   let i;
   do { i = Math.floor(Math.random() * BRILLIANCIES.length); } while (BRILLIANCIES.length > 1 && i === lastPick);
   lastPick = i;
-  return { ...BRILLIANCIES[i], rarity: "mythic" };
+  // a real Mythic roll, or Lichess unavailable (then it's shown as a "Classic", not a Mythic, and skips the spin)
+  return { ...BRILLIANCIES[i], rarity: want === "mythic" ? "mythic" : "classic" };
 }
 
 // ---------- TikFinity connection ----------
@@ -937,6 +1415,8 @@ function fakeGuess(correct) {
 document.addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
   if (k === "t") testAlert();
+  const tiers = ["common", "rare", "epic", "legendary", "mythic", "transcendent"];
+  if (/^[1-6]$/.test(k)) { forcedRarity = tiers[+k - 1]; testAlert(); }   // 1 = Common ... 6 = Transcendent
   if (k === "c") fakeGuess(true);    // fake a correct chat guess
   if (k === "w") fakeGuess(false);   // fake a wrong chat guess
   if (k === "r") { resetScores(); renderPanel(); }   // reset the leaderboard
