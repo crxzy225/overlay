@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Brilliant Move Follow Alert</title>
+<!--
+  BRILLIANT MOVE FOLLOW ALERT — TikTok LIVE overlay
+  ---------------------------------------------------
+  How it works:
+   - Listens to TikFinity's local event server (ws://localhost:21213).
+   - Each time someone follows, it shows a card: "@name played a BRILLIANT move!"
+     with a famous brilliant move animating on a chessboard.
+   - Follows are queued, so a burst of follows plays one after another.
+   - The move comes from a real Lichess game (a sacrifice puzzle, fetched live).
+     If Lichess can't be reached, one of the famous brilliancies is shown instead.
+
+  Testing:
+   - Add  ?test  to the end of the file address for a demo alert every 10 seconds.
+   - Or click inside the page/browser source and press  T  to fire one test alert.
+
+  Settings: edit the SETTINGS block in the script below.
+-->
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+
+  .card {
+    width: 400px; padding: 18px 18px 16px; border-radius: 22px;
+    background: linear-gradient(160deg, #1e2a24 0%, #12181a 100%);
+    border: 3px solid #2ad1a3;
+    box-shadow: 0 0 0 6px rgba(42,209,163,.18), 0 18px 50px rgba(0,0,0,.55);
+    color: #fff; text-align: center;
+    transform: translateY(40px) scale(.85); opacity: 0;
+    transition: transform .45s cubic-bezier(.2,1.4,.4,1), opacity .35s ease;
+  }
+  .card.show { transform: translateY(0) scale(1); opacity: 1; }
+  .card.hide { transform: translateY(-30px) scale(.9); opacity: 0; transition: all .4s ease-in; }
+
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; text-align: left; }
+  .avatar { width: 52px; height: 52px; border-radius: 50%; border: 3px solid #2ad1a3;
+    object-fit: cover; background: #2b3a33; flex: none; }
+  .who { font-size: 22px; font-weight: 800; line-height: 1.1; word-break: break-word; }
+  .who span { color: #2ad1a3; }
+  .sub { font-size: 14px; color: #b8c9c2; margin-top: 3px; }
+
+  .boardWrap { position: relative; width: 352px; height: 352px; margin: 0 auto;
+    border-radius: 10px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .board { display: grid; grid-template-columns: repeat(8, 44px); grid-template-rows: repeat(8, 44px); }
+  .sq { width: 44px; height: 44px; position: relative; }
+  .light { background: #eeeed2; } .dark { background: #6f9a5a; }
+  .sq.from { box-shadow: inset 0 0 0 100px rgba(255,214,64,.45); }
+  .sq.to   { box-shadow: inset 0 0 0 100px rgba(42,209,163,.55); }
+  .coord { position: absolute; font-size: 9px; font-weight: 700; opacity: .75; }
+  .coord.f { right: 2px; bottom: 1px; } .coord.r { left: 2px; top: 1px; }
+  .light .coord { color: #6f9a5a; } .dark .coord { color: #eeeed2; }
+
+  .piece { position: absolute; width: 44px; height: 44px; display: flex; align-items: center;
+    justify-content: center; font-size: 36px; line-height: 1; pointer-events: none;
+    font-family: "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2", serif;
+    transition: transform .7s cubic-bezier(.5,0,.2,1); }
+  .piece.w { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 2px 3px rgba(0,0,0,.6); }
+  .piece.b { color: #1b1b1b; text-shadow: 0 0 2px #fff, 0 1px 2px rgba(255,255,255,.4); }
+  .piece.moving { z-index: 5; }
+
+  .badge { position: absolute; width: 30px; height: 30px; border-radius: 50%;
+    background: #2ad1a3; color: #fff; font-weight: 900; font-size: 15px; letter-spacing: -1px;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.5);
+    transform: scale(0); transition: transform .35s cubic-bezier(.2,1.8,.4,1); z-index: 6; }
+  .badge.pop { transform: scale(1); }
+
+  svg.arrows { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+
+  .moveLine { margin-top: 12px; font-size: 28px; font-weight: 900; color: #2ad1a3;
+    text-shadow: 0 0 14px rgba(42,209,163,.55); letter-spacing: .5px; }
+  .moveLine small { font-size: 16px; color: #fff; font-weight: 700; margin-left: 6px; }
+  .game { font-size: 13px; color: #b8c9c2; margin-top: 2px; }
+  .caption { font-size: 15px; margin-top: 6px; color: #fff; font-weight: 600; }
+
+  .sparkle { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #2ad1a3;
+    pointer-events: none; z-index: 7; }
+
+  #status { position: fixed; left: 6px; bottom: 4px; font-size: 11px; color: rgba(255,255,255,.55);
+    text-shadow: 0 1px 2px #000; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="status"></div>
+
+<script>
+// ---------- Tiny chess helper: reads PGN moves, builds positions, writes move names ----------
+const ChessLite = (() => {
+  const FILES = "abcdefgh";
+  const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const isW = p => p === p.toUpperCase();
+  const colorOf = p => (isW(p) ? "w" : "b");
+  const sqName = (f, r) => FILES[f] + (r + 1);
+  const fr = s => [s.charCodeAt(0) - 97, +s[1] - 1];
+  const onB = (f, r) => f >= 0 && f < 8 && r >= 0 && r < 8;
+
+  function fromFen(fen) {
+    const [placement, turn = "w", , ep = "-", , full = "1"] = fen.trim().split(/\s+/);
+    const board = {};
+    placement.split("/").forEach((row, i) => {
+      let f = 0;
+      for (const ch of row) {
+        if (/\d/.test(ch)) f += +ch;
+        else { board[sqName(f, 7 - i)] = ch; f++; }
+      }
+    });
+    return { board, turn, ep: ep === "-" ? null : ep, fullmove: +full || 1 };
+  }
+  function placement(pos) {
+    const rows = [];
+    for (let r = 7; r >= 0; r--) {
+      let s = "", e = 0;
+      for (let f = 0; f < 8; f++) {
+        const p = pos.board[sqName(f, r)];
+        if (p) { if (e) { s += e; e = 0; } s += p; } else e++;
+      }
+      rows.push(s + (e || ""));
+    }
+    return rows.join("/");
+  }
+
+  // can the piece on `from` attack square `to` (ignores pins)?
+  function attacks(board, from, to) {
+    const p = board[from]; if (!p) return false;
+    const t = p.toLowerCase();
+    const [f1, r1] = fr(from), [f2, r2] = fr(to);
+    const df = f2 - f1, dr = r2 - r1;
+    if (!df && !dr) return false;
+    if (t === "p") return Math.abs(df) === 1 && dr === (isW(p) ? 1 : -1);
+    if (t === "n") return (Math.abs(df) === 1 && Math.abs(dr) === 2) || (Math.abs(df) === 2 && Math.abs(dr) === 1);
+    if (t === "k") return Math.abs(df) <= 1 && Math.abs(dr) <= 1;
+    const straight = df === 0 || dr === 0, diag = Math.abs(df) === Math.abs(dr);
+    if (t === "r" && !straight) return false;
+    if (t === "b" && !diag) return false;
+    if (t === "q" && !straight && !diag) return false;
+    const sf = Math.sign(df), sr = Math.sign(dr);
+    let f = f1 + sf, r = r1 + sr;
+    while (f !== f2 || r !== r2) { if (board[sqName(f, r)]) return false; f += sf; r += sr; }
+    return true;
+  }
+  function inCheck(board, color) {
+    const king = Object.keys(board).find(s => board[s] === (color === "w" ? "K" : "k"));
+    if (!king) return false;
+    return Object.keys(board).some(s => colorOf(board[s]) !== color && attacks(board, s, king));
+  }
+
+  // apply a move {from,to,promo} to a copy; handles castling, en passant, promotion
+  function apply(pos, mv) {
+    const board = { ...pos.board };
+    const p = board[mv.from];
+    const t = p.toLowerCase();
+    let ep = null;
+    if (t === "p" && mv.to === pos.ep && !board[mv.to]) {
+      const [f2] = fr(mv.to), [, r1] = fr(mv.from);
+      delete board[sqName(f2, r1)];
+    }
+    if (t === "k" && Math.abs(fr(mv.to)[0] - fr(mv.from)[0]) === 2) {
+      const r = fr(mv.from)[1], kingside = fr(mv.to)[0] === 6;
+      const rf = sqName(kingside ? 7 : 0, r), rt = sqName(kingside ? 5 : 3, r);
+      board[rt] = board[rf]; delete board[rf];
+    }
+    if (t === "p" && Math.abs(fr(mv.to)[1] - fr(mv.from)[1]) === 2) {
+      ep = sqName(fr(mv.from)[0], (fr(mv.from)[1] + fr(mv.to)[1]) / 2);
+    }
+    delete board[mv.from];
+    board[mv.to] = mv.promo ? (isW(p) ? mv.promo.toUpperCase() : mv.promo.toLowerCase()) : p;
+    return { board, turn: pos.turn === "w" ? "b" : "w", ep,
+      fullmove: pos.fullmove + (pos.turn === "b" ? 1 : 0) };
+  }
+
+  // all legal moves for the side to move (castling skipped: never needed for our purposes)
+  function legalMoves(pos) {
+    const out = [], b = pos.board, me = pos.turn;
+    for (const from of Object.keys(b)) {
+      const p = b[from]; if (colorOf(p) !== me) continue;
+      const [f, r] = fr(from), t = p.toLowerCase();
+      const targets = [];
+      if (t === "p") {
+        const dir = me === "w" ? 1 : -1, startR = me === "w" ? 1 : 6;
+        if (onB(f, r + dir) && !b[sqName(f, r + dir)]) {
+          targets.push(sqName(f, r + dir));
+          if (r === startR && !b[sqName(f, r + 2 * dir)]) targets.push(sqName(f, r + 2 * dir));
+        }
+        for (const d of [-1, 1]) {
+          if (!onB(f + d, r + dir)) continue;
+          const s = sqName(f + d, r + dir);
+          if ((b[s] && colorOf(b[s]) !== me) || s === pos.ep) targets.push(s);
+        }
+      } else {
+        for (let ff = 0; ff < 8; ff++) for (let rr = 0; rr < 8; rr++) {
+          const s = sqName(ff, rr);
+          if (b[s] && colorOf(b[s]) === me) continue;
+          if (attacks(b, from, s)) targets.push(s);
+        }
+      }
+      for (const to of targets) {
+        const promoRank = me === "w" ? 7 : 0;
+        const promos = t === "p" && fr(to)[1] === promoRank ? ["q", "r", "b", "n"] : [null];
+        for (const promo of promos) {
+          const mv = { from, to, promo };
+          if (!inCheck(apply(pos, mv).board, me)) out.push(mv);
+        }
+      }
+    }
+    return out;
+  }
+
+  // read one SAN move ("Nxe5", "exd6", "O-O", "e8=Q+") in the given position
+  function parseSan(pos, san) {
+    san = san.replace(/[+#!?]+$/g, "").replace(/0/g, "O");
+    const me = pos.turn, rank = me === "w" ? "1" : "8";
+    if (san === "O-O") return { from: "e" + rank, to: "g" + rank };
+    if (san === "O-O-O") return { from: "e" + rank, to: "c" + rank };
+    const m = san.match(/^([NBRQK])?([a-h])?([1-8])?x?([a-h][1-8])(?:=?([NBRQ]))?$/);
+    if (!m) throw new Error("Bad SAN: " + san);
+    const [, piece, dFile, dRank, to, promo] = m;
+    const type = (piece || "P").toLowerCase();
+    const cands = legalMoves(pos).filter(mv =>
+      mv.to === to && pos.board[mv.from].toLowerCase() === type &&
+      (!dFile || mv.from[0] === dFile) && (!dRank || mv.from[1] === dRank) &&
+      (promo ? mv.promo === promo.toLowerCase() : !mv.promo || mv.promo === "q"));
+    if (!cands.length) throw new Error("Illegal SAN: " + san);
+    return cands[0];
+  }
+
+  // write a move as SAN, e.g. "Qxf7+" or "Rd8#"
+  function toSan(pos, mv) {
+    const b = pos.board, p = b[mv.from], t = p.toLowerCase();
+    if (t === "k" && Math.abs(fr(mv.to)[0] - fr(mv.from)[0]) === 2) {
+      var san = fr(mv.to)[0] === 6 ? "O-O" : "O-O-O";
+    } else {
+      const capture = !!b[mv.to] || (t === "p" && mv.to === pos.ep);
+      san = "";
+      if (t === "p") { if (capture) san = mv.from[0]; }
+      else {
+        san = t.toUpperCase();
+        const others = legalMoves(pos).filter(o => o.to === mv.to && o.from !== mv.from && b[o.from] === p);
+        if (others.length) {
+          if (!others.some(o => o.from[0] === mv.from[0])) san += mv.from[0];
+          else if (!others.some(o => o.from[1] === mv.from[1])) san += mv.from[1];
+          else san += mv.from;
+        }
+      }
+      if (capture) san += "x";
+      san += mv.to;
+      if (mv.promo) san += "=" + mv.promo.toUpperCase();
+    }
+    const next = apply(pos, mv);
+    if (inCheck(next.board, next.turn)) san += legalMoves(next).length ? "+" : "#";
+    return san;
+  }
+
+  // play a PGN move list from the start position
+  function fromPgn(pgn) {
+    let pos = fromFen(START);
+    const tokens = pgn.replace(/\{[^}]*\}/g, " ").replace(/\d+\.(\.\.)?/g, " ")
+      .split(/\s+/).filter(t => t && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t));
+    for (const tok of tokens) pos = apply(pos, parseSan(pos, tok));
+    return pos;
+  }
+  const uci = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promo: u[4] || null });
+
+  return { fromFen, fromPgn, placement, apply, toSan, legalMoves, uci, START };
+})();
+</script>
+
+<script>
+// =================== SETTINGS ===================
+const SETTINGS = {
+  websocketUrl: "ws://localhost:21213/",  // TikFinity desktop app event server
+  showSeconds: 8,          // how long each alert stays on screen
+  playSound: true,         // short chime when the alert appears
+  showStatusText: false,   // true = shows connection status in the bottom-left corner
+  onlyOncePerUser: true,   // ignore repeat follow events from the same person this stream
+
+  // Lichess: pulls a fresh sacrifice from a real game for every follow.
+  // If Lichess can't be reached, the famous brilliancies below are used instead.
+  useLichess: true,
+  lichessTheme: "sacrifice",       // any Lichess puzzle theme, e.g. "sacrifice", "mateIn2", "attraction"
+  lichessDifficulty: "harder",     // easiest, easier, normal, harder, hardest
+};
+
+// Famous brilliant moves. "fen" is the position BEFORE the move.
+// Add your own: copy a position's FEN from chess.com / lichess "Share" and set from/to squares.
+const BRILLIANCIES = [
+  { fen: "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4", from: "b3", to: "b8",
+    move: "16. Qb8+", game: "Morphy vs Duke & Count · Paris 1858",
+    caption: "Gives away the queen… checkmate next move!" },
+  { fen: "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R", from: "g4", to: "e6", flip: true,
+    move: "17... Be6", game: "Byrne vs Fischer · New York 1956",
+    caption: "13-year-old Fischer lets his queen go and wins." },
+  { fen: "r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/P1P1K3/q5b1", from: "f3", to: "f6",
+    move: "22. Qf6+", game: "Anderssen vs Kieseritzky · London 1851",
+    caption: "Down two rooks, sacs the queen too. Mate next." },
+  { fen: "rnb1kb1r/pp3ppp/2p5/4q3/4n3/3Q4/PPPB1PPP/2KR1BNR", from: "d3", to: "d8",
+    move: "9. Qd8+", game: "Réti vs Tartakower · Vienna 1910",
+    caption: "Queen sacrifice — mate in two!" },
+];
+
+const FOLLOW_LINES = [
+  "just played a <span>BRILLIANT</span> move!",
+  "found the <span>!!</span> move: following!",
+  "made the <span>best move</span> of the stream!",
+  "sacrificed nothing and gained a <span>follow</span>!",
+];
+// =================================================
+
+const GLYPH = { k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟" };
+const SQ = 44;
+const stage = document.getElementById("stage");
+const statusEl = document.getElementById("status");
+statusEl.style.display = SETTINGS.showStatusText ? "block" : "none";
+
+const queue = [];
+const seen = new Set();
+let busy = false, lastPick = -1;
+
+function parseFen(fen) {
+  const b = {};
+  fen.split(" ")[0].split("/").forEach((row, r) => {
+    let c = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) c += +ch;
+      else { b["abcdefgh"[c] + (8 - r)] = ch; c++; }
+    }
+  });
+  return b;
+}
+// pixel position of a square, respecting board flip
+function xy(sq, flip) {
+  const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
+  return flip ? { x: (7 - f) * SQ, y: r * SQ } : { x: f * SQ, y: (7 - r) * SQ };
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+
+function buildCard(user, bril) {
+  const flip = !!bril.flip;
+  const pos = parseFen(bril.fen);
+  const card = document.createElement("div");
+  card.className = "card";
+  const line = FOLLOW_LINES[Math.floor(Math.random() * FOLLOW_LINES.length)];
+  const avatar = user.avatar
+    ? `<img class="avatar" src="${esc(user.avatar)}" onerror="this.style.visibility='hidden'">`
+    : `<div class="avatar"></div>`;
+  card.innerHTML = `
+    <div class="top">${avatar}
+      <div><div class="who">${esc(user.name)} ${line}</div>
+      <div class="sub">Thanks for the follow! ♟</div></div>
+    </div>
+    <div class="boardWrap"><div class="board"></div><svg class="arrows" width="352" height="352"></svg></div>
+    <div class="moveLine">${esc(bril.move)}!!<small>Brilliant</small></div>
+    <div class="game">${esc(bril.game)}</div>
+    <div class="caption">${esc(bril.caption)}</div>`;
+
+  const wrap = card.querySelector(".boardWrap");
+  const board = card.querySelector(".board");
+  for (let i = 0; i < 64; i++) {
+    const row = Math.floor(i / 8), col = i % 8;
+    const file = flip ? 7 - col : col, rank = flip ? row : 7 - row;
+    const name = "abcdefgh"[file] + (rank + 1);
+    const d = document.createElement("div");
+    d.className = "sq " + ((file + rank) % 2 ? "light" : "dark");
+    d.dataset.sq = name;
+    if (row === 7) d.innerHTML += `<span class="coord f">${"abcdefgh"[file]}</span>`;
+    if (col === 0) d.innerHTML += `<span class="coord r">${rank + 1}</span>`;
+    board.appendChild(d);
+  }
+  let mover = null;
+  for (const [sq, p] of Object.entries(pos)) {
+    const el = document.createElement("div");
+    el.className = "piece " + (p === p.toUpperCase() ? "w" : "b");
+    el.textContent = GLYPH[p.toLowerCase()] + "︎";
+    const { x, y } = xy(sq, flip);
+    el.style.left = x + "px"; el.style.top = y + "px";
+    el.dataset.sq = sq;
+    wrap.appendChild(el);
+    if (sq === bril.from) mover = el;
+  }
+  return { card, wrap, mover, flip };
+}
+
+function drawArrow(svg, from, to, flip) {
+  const a = xy(from, flip), b = xy(to, flip);
+  const x1 = a.x + SQ/2, y1 = a.y + SQ/2, x2 = b.x + SQ/2, y2 = b.y + SQ/2;
+  const ang = Math.atan2(y2 - y1, x2 - x1);
+  const ex = x2 - Math.cos(ang) * 14, ey = y2 - Math.sin(ang) * 14;
+  svg.innerHTML = `
+    <defs><marker id="ah" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto">
+      <path d="M0,0 L4,2 L0,4 z" fill="rgba(42,209,163,.9)"/></marker></defs>
+    <line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="rgba(42,209,163,.85)"
+      stroke-width="9" stroke-linecap="round" marker-end="url(#ah)"/>`;
+}
+
+function sparkles(wrap, sq, flip) {
+  const { x, y } = xy(sq, flip);
+  for (let i = 0; i < 14; i++) {
+    const s = document.createElement("div");
+    s.className = "sparkle";
+    s.style.left = (x + SQ/2 - 4) + "px"; s.style.top = (y + SQ/2 - 4) + "px";
+    wrap.appendChild(s);
+    const ang = Math.random() * Math.PI * 2, dist = 30 + Math.random() * 45;
+    s.animate([
+      { transform: "translate(0,0) scale(1)", opacity: 1 },
+      { transform: `translate(${Math.cos(ang)*dist}px, ${Math.sin(ang)*dist}px) scale(.2)`, opacity: 0 }
+    ], { duration: 700 + Math.random() * 400, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+  }
+}
+
+let audioCtx = null;
+function chime() {
+  if (!SETTINGS.playSound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime;
+    [659.25, 987.77, 1318.5].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t + i * .09);
+      g.gain.linearRampToValueAtTime(.18, t + i * .09 + .02);
+      g.gain.exponentialRampToValueAtTime(.001, t + i * .09 + .6);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t + i * .09); o.stop(t + i * .09 + .65);
+    });
+  } catch (e) {}
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function showNext() {
+  if (busy || !queue.length) return;
+  busy = true;
+  const user = queue.shift();
+  const bril = pickBrilliancy();
+  if (!bril.after) bril.after = ChessLite.placement(ChessLite.apply(ChessLite.fromFen(bril.fen), ChessLite.uci(bril.from + bril.to)));
+  const { card, wrap, mover, flip } = buildCard(user, bril);
+  stage.appendChild(card);
+  await wait(30);
+  card.classList.add("show");
+  chime();
+
+  await wait(900);
+  drawArrow(wrap.querySelector("svg.arrows"), bril.from, bril.to, flip);
+  wrap.querySelector(`.sq[data-sq="${bril.from}"]`)?.classList.add("from");
+
+  await wait(900);
+  if (mover) {
+    const a = xy(bril.from, flip), b = xy(bril.to, flip);
+    mover.classList.add("moving");
+    mover.style.transform = `translate(${b.x - a.x}px, ${b.y - a.y}px)`;
+  }
+  await wait(720);
+  // remove captured pieces (including en passant) and show promotions
+  const afterBoard = ChessLite.fromFen(bril.after).board;
+  wrap.querySelectorAll(".piece").forEach(p => {
+    if (p !== mover && (p.dataset.sq === bril.to || !afterBoard[p.dataset.sq])) p.remove();
+  });
+  if (mover && bril.promo) mover.textContent = GLYPH[bril.promo] + "\uFE0E";
+  wrap.querySelector("svg.arrows").innerHTML = "";
+  wrap.querySelector(`.sq[data-sq="${bril.to}"]`)?.classList.add("to");
+  const { x, y } = xy(bril.to, flip);
+  const badge = document.createElement("div");
+  badge.className = "badge"; badge.textContent = "!!";
+  badge.style.left = Math.min(x + SQ - 20, 352 - 32) + "px";
+  badge.style.top = Math.max(y - 10, 2) + "px";
+  wrap.appendChild(badge);
+  requestAnimationFrame(() => badge.classList.add("pop"));
+  sparkles(wrap, bril.to, flip);
+
+  await wait(Math.max(SETTINGS.showSeconds * 1000 - 2500, 1500));
+  card.classList.remove("show"); card.classList.add("hide");
+  await wait(450);
+  card.remove();
+  busy = false;
+  showNext();
+}
+
+function addFollower(name, avatar, id) {
+  const key = id || name;
+  if (SETTINGS.onlyOncePerUser && key && seen.has(key)) return;
+  if (key) seen.add(key);
+  queue.push({ name: name || "Someone", avatar });
+  showNext();
+}
+
+// ---------- Lichess sacrifice puzzles ----------
+const lichessBuffer = [];
+const usedPuzzles = new Set();
+let lichessState = "off";
+const SAC_CAPTIONS = [
+  "Gives up material… and it's crushing!",
+  "A real sacrifice from a real game!",
+  "Looks like a blunder. It's actually winning.",
+  "Throws a piece in for a winning attack!",
+  "The engine approves of this sacrifice!",
+];
+
+function puzzleToBrilliancy(data) {
+  const { game, puzzle } = data;
+  if (!puzzle || !puzzle.solution || !puzzle.solution.length) return null;
+  const pos = puzzle.fen ? ChessLite.fromFen(puzzle.fen) : ChessLite.fromPgn(game.pgn);
+  const mv = ChessLite.uci(puzzle.solution[0]);
+  const legal = ChessLite.legalMoves(pos).some(m => m.from === mv.from && m.to === mv.to);
+  if (!legal) return null;
+  const san = ChessLite.toSan(pos, mv);
+  const players = (game.players || []).map(p => p.rating).filter(Boolean);
+  const perf = (game.perf && (game.perf.name || game.perf.key)) || game.perf || "";
+  return {
+    id: puzzle.id,
+    fen: ChessLite.placement(pos),
+    from: mv.from, to: mv.to, promo: mv.promo,
+    after: ChessLite.placement(ChessLite.apply(pos, mv)),
+    flip: pos.turn === "b",
+    move: pos.fullmove + (pos.turn === "w" ? ". " : "... ") + san,
+    game: "Real Lichess " + (typeof perf === "string" ? perf.toLowerCase() + " " : "") + "game" +
+          (players.length === 2 ? " · rated " + players[0] + " vs " + players[1] : ""),
+    caption: SAC_CAPTIONS[Math.floor(Math.random() * SAC_CAPTIONS.length)],
+  };
+}
+
+async function fillLichessBuffer() {
+  if (!SETTINGS.useLichess) return;
+  while (true) {
+    if (lichessBuffer.length >= 3) { await wait(2000); continue; }
+    try {
+      const url = "https://lichess.org/api/puzzle/next?angle=" + encodeURIComponent(SETTINGS.lichessTheme) +
+                  "&difficulty=" + encodeURIComponent(SETTINGS.lichessDifficulty);
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (res.status === 429) { lichessState = "Lichess busy, waiting"; await wait(60000); continue; }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const bril = puzzleToBrilliancy(await res.json());
+      if (bril && !usedPuzzles.has(bril.id)) { usedPuzzles.add(bril.id); lichessBuffer.push(bril); }
+      lichessState = "Lichess ready (" + lichessBuffer.length + ")";
+      await wait(1500);   // be polite to Lichess: one request at a time, with a gap
+    } catch (e) {
+      lichessState = "Lichess unavailable, using built-in moves";
+      await wait(30000);
+    }
+    updateStatus();
+  }
+}
+
+function pickBrilliancy() {
+  if (lichessBuffer.length) return lichessBuffer.shift();
+  let i;
+  do { i = Math.floor(Math.random() * BRILLIANCIES.length); } while (BRILLIANCIES.length > 1 && i === lastPick);
+  lastPick = i;
+  return BRILLIANCIES[i];
+}
+
+// ---------- TikFinity connection ----------
+let wsState = "";
+function updateStatus() { statusEl.textContent = wsState + "  |  " + lichessState; }
+function setStatus(t) { wsState = t; updateStatus(); }
+function connect() {
+  let ws;
+  try { ws = new WebSocket(SETTINGS.websocketUrl); } catch (e) { setTimeout(connect, 3000); return; }
+  ws.onopen = () => setStatus("● connected to TikFinity");
+  ws.onclose = () => { setStatus("○ waiting for TikFinity…"); setTimeout(connect, 3000); };
+  ws.onerror = () => {};
+  ws.onmessage = (msg) => {
+    let m; try { m = JSON.parse(msg.data); } catch (e) { return; }
+    const type = String(m.event || m.type || "").toLowerCase();
+    const d = m.data || m;
+    const display = String(d.displayType || d.label || "").toLowerCase();
+    const isFollow = type === "follow" || (type === "social" && display.includes("follow"));
+    if (!isFollow) return;
+    const u = d.user || d;
+    const name = u.nickname || u.uniqueId || u.username;
+    addFollower(name, u.profilePictureUrl || u.profilePicture, u.userId || u.uniqueId);
+  };
+}
+connect();
+fillLichessBuffer();
+
+// ---------- Testing ----------
+const TEST_NAMES = ["KnightRider", "PawnStar", "CheckMateKate", "RookieMistake", "BishopBlitz"];
+function testAlert() { addFollower(TEST_NAMES[Math.floor(Math.random()*TEST_NAMES.length)] + "_" + Math.floor(Math.random()*1000)); }
+document.addEventListener("keydown", e => { if (e.key.toLowerCase() === "t") testAlert(); });
+if (location.search.includes("test")) { testAlert(); setInterval(testAlert, 10000); }
+</script>
+</body>
+</html>
