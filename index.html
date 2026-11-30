@@ -134,6 +134,10 @@
     opacity: 0; transform: translateY(6px); transition: all .3s ease-out; }
   .spin .landed.show { opacity: 1; transform: none; }
   .spin .landed small { display: block; font-size: 13px; font-weight: 500; color: var(--text); margin-top: 2px; }
+  .odds { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px;
+    font-size: 11px; color: var(--muted); max-width: 340px; }
+  .odds span b { color: var(--c); font-weight: 700; }
+  .spin .landed .pull { display: block; font-size: 12px; font-weight: 600; color: var(--rarity); margin-top: 3px; }
   .rarityTag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
     color: #fff; background: var(--rarity); padding: 2px 7px; border-radius: 4px; vertical-align: middle; margin-left: 6px; }
   .card.mythic { box-shadow: 0 0 0 2px #ff4d6d, 0 0 30px rgba(255,77,109,.55), 0 10px 30px rgba(0,0,0,.45); }
@@ -363,12 +367,13 @@ const SETTINGS = {
   // Rarity spin
   spin: true,              // spin a rarity reel before each brilliant move
   // Chances for each rarity, in percent. They don't have to add up to 100; they're used as weights.
+  showOdds: true,          // show the odds under the reel and on the result
   rarityChances: {
-    common:    35,   // easier bishop/knight sacrifice
+    common:    75,   // easier bishop/knight sacrifice
     rare:      30,   // harder bishop/knight sacrifice
-    epic:      18,   // rook sacrifice
-    legendary: 13,   // queen sacrifice
-    mythic:     4,   // famous real-life brilliancy
+    epic:      10,   // rook sacrifice
+    legendary:  1,   // queen sacrifice
+    mythic:  0.03,   // famous real-life brilliancy
   },
   hardPuzzleRating: 1700,  // bishop/knight sacs from puzzles rated below this are Common, above are Rare
 
@@ -462,10 +467,20 @@ const RARITY_BLURB = {
   common: "A neat little sacrifice", rare: "A slick minor-piece sacrifice", epic: "Gives up a whole rook!",
   legendary: "Sacrifices the QUEEN!", mythic: "A legendary move from chess history",
 };
+function rarityOdds(k) {
+  const c = SETTINGS.rarityChances, total = Object.keys(RARITY).reduce((s, x) => s + (c[x] || 0), 0);
+  const p = total ? (c[k] || 0) / total : 0;
+  if (!p) return "never";
+  if (p >= 0.1) return Math.round(p * 100) + "%";
+  return "1 in " + Math.round(1 / p).toLocaleString("en-GB");
+}
 function buildCard(user, bril) {
   const rar = RARITY[bril.rarity] || RARITY.rare;
   const spinHtml = SETTINGS.spin ? `<div class="spin"><div class="title">Pulling a brilliant move…</div>
-      <div class="reelWin"><div class="marker top"></div><div class="marker bot"></div><div class="reel"></div></div><div class="landed">${rar.name}<small>${RARITY_BLURB[bril.rarity] || ""}</small></div></div>` : "";
+      <div class="reelWin"><div class="marker top"></div><div class="marker bot"></div><div class="reel"></div></div><div class="landed">${rar.name}<small>${RARITY_BLURB[bril.rarity] || ""}</small>${
+        SETTINGS.showOdds ? `<span class="pull">${/%$/.test(rarityOdds(bril.rarity)) ? rarityOdds(bril.rarity) + " chance" : "a " + rarityOdds(bril.rarity) + " pull!"}</span>` : ""}</div>${
+        SETTINGS.showOdds ? `<div class="odds">${Object.keys(RARITY).map(k =>
+          `<span style="--c:${RARITY[k].color}"><b>${RARITY[k].name}</b> ${rarityOdds(k)}</span>`).join("")}</div>` : ""}</div>` : "";
   const flip = !!bril.flip;
   const pos = parseFen(bril.fen);
   const card = document.createElement("div");
