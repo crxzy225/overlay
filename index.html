@@ -29,7 +29,7 @@
   #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
 
   .card {
-    width: calc(var(--bw) + 32px); padding: 14px 16px 14px; border-radius: 8px;
+    width: calc(var(--bw) + 32px * var(--tz, 1)); padding: calc(14px * var(--tz, 1)) calc(16px * var(--tz, 1)); border-radius: 8px;
     background: var(--card); color: var(--text); text-align: left;
     border-top: 4px solid var(--rarity, var(--accent));
     box-shadow: 0 10px 30px rgba(0,0,0,.45);
@@ -37,6 +37,8 @@
     transition: transform .35s ease-out, opacity .3s ease-out;
   }
   .card.show { transform: translateY(0); opacity: 1; }
+  /* ?size= scales the card's text with the board (only text, nothing the animations measure) */
+  .card .top, .card .guessRow, .card .reveal, .spin .title, .spin .landed, .spin .odds, .card.recap > * { zoom: var(--tz, 1); }
   .card.hide { transform: translateY(-12px); opacity: 0; transition: all .3s ease-in; }
 
   .top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
@@ -631,7 +633,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v34 (1 Dec, 11:45)";
+const OVERLAY_VERSION = "v35 (1 Dec, 12:10)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -780,7 +782,10 @@ function setPiece(el, p) {
   el.textContent = useImages ? "" : GLYPH[p.toLowerCase()] + "\uFE0E";
 }
 // board square size: 44px normally, smaller on narrow screens (phones) so the card fits
-const SQ = Math.max(30, Math.min(44, Math.floor((window.innerWidth - 72) / 8)));
+// ?size=1.5 makes the card 1.5x bigger (it always shrinks to fit the screen width)
+const SIZE = Math.max(.6, Math.min(3, parseFloat(new URLSearchParams(location.search).get("size")) || 1));
+const SQ = Math.max(30, Math.min(Math.round(44 * SIZE), Math.floor((window.innerWidth - 72 * SIZE) / 8)));
+document.documentElement.style.setProperty("--tz", (SQ / 44).toFixed(3));
 const BW = SQ * 8;
 document.documentElement.style.setProperty("--sq", SQ + "px");
 document.documentElement.style.setProperty("--bw", BW + "px");
