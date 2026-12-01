@@ -631,7 +631,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v33 (1 Dec, 02:30)";
+const OVERLAY_VERSION = "v34 (1 Dec, 11:45)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -2127,6 +2127,12 @@ function addHighlight(weight, text) {
 const TIER_RANK = { classic: 0, common: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, transcendent: 6 };
 let scores = loadScores();
 function saveScores() { try { localStorage.setItem(LB_KEY, JSON.stringify({ date: today(), scores })); } catch (e) {} }
+// Test mode (?test or ?try=...): nothing is saved, so practice runs never touch your real leaderboard, recap, weekly board or hall of fame
+const TESTING = /[?&](test|try)(=|&|$)/.test(location.search);
+if (TESTING) {
+  scores = {}; weekly = {}; stats = freshStats();
+  saveScores = () => {}; saveWeekly = () => {}; saveStats = () => {};
+}
 const isBoosted = key => SETTINGS.giftBoost && scores[key] && (scores[key].boost || 0) > 0;
 // points: rarity multiplier, then 2x if it's a bonus round OR the guesser has a gift boost (never more than 2x)
 const pointsFor = (i, key, mult, bonus) => (i === 0 ? SETTINGS.firstGuessPoints : SETTINGS.correctGuessPoints) * mult * (bonus || isBoosted(key) ? 2 : 1);
@@ -2815,6 +2821,16 @@ if (location.search.includes("test")) {
   testAlert();
   setInterval(() => { if (!busy && !queue.length) testAlert(); }, 3000);
   setInterval(() => fakeGuess(Math.random() < 0.4), 1700);
+}
+// ?try=transcendent (or legendary, mythic, epic, rare, common), or a list: ?try=legendary,mythic,transcendent
+// Plays those pulls one after another, with fake chat guesses, so you can watch them inside LIVE Studio without going live.
+const TRY = (new URLSearchParams(location.search).get("try") || "").toLowerCase().split(",").map(s => s.trim()).filter(k => RARITY[k]);
+if (TRY.length && !LEADERBOARD_ONLY && !LIKES_ONLY && !TRACKER_ONLY) {
+  let next = 0;
+  const fire = () => { if (next >= TRY.length) return; forcedRarity = TRY[next++]; addFollower("TestPull_" + next, null, "try" + next + Math.random()); };
+  setTimeout(fire, 4000);
+  setInterval(() => { if (!busy && !queue.length) fire(); }, 2500);
+  setInterval(() => fakeGuess(Math.random() < 0.5), 1500);
 }
 </script>
 </body>
