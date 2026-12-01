@@ -656,7 +656,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v48 (1 Dec, 18:20)";
+const OVERLAY_VERSION = "v49 (1 Dec, 18:25)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -737,6 +737,7 @@ const SETTINGS = {
 
   // Welcome new viewers with a small message when they join
   welcomeViewers: true,
+  toastPosition: 27,         // where pop-up messages appear: % down from the top of the overlay (27 = just below your top text, at the top of the board)
 
   // End-of-stream recap: type !recap in your own chat (from your own account) to show it
   hostUsername: "ovglz",          // your TikTok @handle without the @, e.g. "chesswizard" (needed for !recap and the song request commands)
@@ -848,6 +849,8 @@ if (!isNaN(CARD_TOP) && !/leaderboard|likes|tracker|requests/.test(location.sear
   stage.style.alignItems = "flex-start"; stage.style.boxSizing = "border-box";
   stage.style.paddingTop = Math.max(0, Math.min(80, CARD_TOP)) + "vh";
 }
+if (!/leaderboard|likes|tracker|requests/.test(location.search))
+  document.documentElement.style.setProperty("--toastTop", SETTINGS.toastPosition + "vh");
 // The card normally sits smaller over the board. For the big cutscenes it grows to full size, then shrinks back.
 const STAGE_SCALING = !/leaderboard|likes|tracker|requests/.test(location.search) && SETTINGS.normalCardScale > 0 && SETTINGS.normalCardScale < 1;
 let stageScale = 1;
