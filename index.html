@@ -120,6 +120,9 @@
   #hud.pop { animation: hudPop .6s ease; }
   @keyframes hudPop { 30% { transform: translateX(-50%) scale(1.08); box-shadow: 0 0 0 3px #ff5d8f, 0 6px 18px rgba(0,0,0,.4); } }
   body.likes-only #hud { top: 8px; }
+  body.popmode #hud { transition: transform .55s cubic-bezier(.3,.7,.25,1), opacity .4s; transform: translate(-50%, -140%); opacity: 0; }
+  body.popmode #hud.shown { transform: translate(-50%, 0); opacity: 1; }
+  body.popmode #hud.pop { animation: none; }
   /* bonus round + recap cards */
   .card.bonus { border-top-color: #ff5d8f; }
   .card.bonus .who span { color: #ff5d8f; }
@@ -653,7 +656,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v46 (1 Dec, 17:35)";
+const OVERLAY_VERSION = "v47 (1 Dec, 17:55)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -725,6 +728,8 @@ const SETTINGS = {
   // Like goal: a bar fills up with likes. When it's full, everyone gets a bonus round worth double points.
   likeGoal: 1000,            // likes per goal (0 = off)
   likeBarOnOverlay: false,
+  // The like box (?likes) hides and pops in like a reminder, instead of staying on screen
+  likeBarPopup: { enabled: true, everyMinutes: 3, showSeconds: 8 },
   // Like milestones: reaching these totals in one stream gives chat a guaranteed pull (with the full cutscene)
   likeGoalNearMiss: true,
   likeGoalSpinSeconds: 10,   // like-goal bonus rounds spin longer    // like-goal bonus rounds spin the reel and stop just short of a Transcendent (the odds are still the normal, fair ones)
@@ -3223,6 +3228,26 @@ if (REQUESTS_ONLY) {
   refresh();
   window.addEventListener("storage", e => { if (e.key === STATS_KEY) refresh(); });
   setInterval(refresh, 1500);
+  const P = SETTINGS.likeBarPopup;
+  if (P && P.enabled) {
+    document.body.classList.add("popmode");
+    const hud = document.getElementById("hud");
+    let hideT = null;
+    const last = { goals: stats.goals, level: crowd.level, near: -1 };
+    const popUp = (secs = P.showSeconds) => {
+      hud.classList.add("shown"); clearTimeout(hideT);
+      hideT = setTimeout(() => hud.classList.remove("shown"), secs * 1000);
+    };
+    setTimeout(() => popUp(), 2000);                                   // once when the stream starts
+    setInterval(() => popUp(), P.everyMinutes * 60000);               // then a reminder every few minutes
+    setInterval(() => {                                                // and whenever something happens
+      const g = SETTINGS.likeGoal, frac = g ? (stats.likes % g) / g : 0;
+      if (stats.goals > last.goals || (crowd.level || 0) !== (last.level || 0)) popUp(10);
+      else if (frac >= .8 && last.near !== stats.goals) popUp();       // "nearly there"
+      if (frac >= .8) last.near = stats.goals;
+      last.goals = stats.goals; last.level = crowd.level;
+    }, 1500);
+  }
 } else {
   connect();
   fillLichessBuffer();
