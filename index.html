@@ -151,7 +151,17 @@
   .lead .row { display: flex; justify-content: space-between; font-size: 14px; padding: 1px 0; }
   .lead .row.me { color: var(--accent); font-weight: 700; }
   .lead .row span:last-child { color: var(--muted); } .lead .row.me span:last-child { color: var(--accent); }
-  body.board-only #stage { align-items: flex-start; justify-content: flex-start; }
+  body.board-only #stage, body.requests #stage { align-items: flex-start; justify-content: flex-start; }
+  .reqp .how { font-size: 12px; color: var(--muted); margin: -4px 0 10px; } .reqp .how b { color: var(--accent); }
+  .reqp .np { background: #33302c; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; border-left: 3px solid var(--accent); }
+  .reqp .np span { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .reqp .np b { display: block; font-size: 16px; margin-top: 2px; word-break: break-word; } .reqp .np i { font-size: 12px; color: var(--muted); font-style: normal; }
+  .reqp h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .reqp .row { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 3px 0; }
+  .reqp .row span:first-child { word-break: break-word; } .reqp .row span:last-child { color: var(--muted); flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reqp .more, .reqp .closed { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .reqp .flash { margin-top: 10px; font-size: 13px; font-weight: 700; color: #ffd166; animation: reqIn .3s ease-out; }
+  @keyframes reqIn { from { opacity: 0; transform: translateY(6px); } }
   .panel { width: 300px; margin: 8px; background: var(--card); color: var(--text); border-radius: 8px;
     border-top: 4px solid var(--accent); padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
   .panel h3 { margin: 0 0 8px; font-size: 16px; } .panel .lead { margin: 0; border: 0; padding: 0; }
@@ -179,6 +189,9 @@
   .tile .lbl { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 11px;
     font-weight: 700; color: var(--c); }
   .reel.settled .tile { opacity: .35; }
+  .reel .tile.tease { opacity: 1 !important; animation: teaseGlow .45s ease-in-out infinite alternate; }
+  @keyframes teaseGlow { from { box-shadow: inset 0 -34px 26px -22px var(--glow), 0 0 0 1px #e879f9, 0 0 10px rgba(232,121,249,.4); }
+    to { box-shadow: inset 0 -50px 34px -22px var(--glow), 0 0 0 2px #fff, 0 0 26px rgba(232,121,249,.9); } }
   .reel.settled .tile.win { opacity: 1; transform: scale(1.06);
     box-shadow: inset 0 -50px 34px -22px var(--glow), 0 0 0 2px var(--c), 0 0 22px var(--glow); }
   .spin .landed { text-align: center; margin-top: 14px; font-size: 20px; font-weight: 800; color: var(--rarity);
@@ -640,7 +653,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v38 (1 Dec, 13:00)";
+const OVERLAY_VERSION = "v46 (1 Dec, 17:35)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -658,6 +671,12 @@ const SETTINGS = {
   multipleChoice: true,    // show 4 options (A-D): chat just types a letter. Typed moves like "Qb8" still count
   playSound: true,         // short chime when the alert appears
   soundVolume: 0.18,       // 0.05 = quiet, 0.25 = loud
+  sounds: true,            // all the reel, cutscene and reveal sound effects
+  sfxVolume: 0.6,          // overall sound effects volume (0 to 1)
+  music: true,             // original music for the Transcendent cutscene
+  musicVolume: 0.7,        // music volume, relative to the sound effects
+  reelClicks: true,        // a click for each tile passing the marker
+  timerTicks: true,        // tick-tock in the last 5 seconds of guessing
   soundFile: "",           // optional: link to your own sound, e.g. "move.mp3" uploaded next to index.html
   sparkles: false,         // little burst of dots when the move lands (small, for every tier)
   effects: true,           // big celebrations for rare pulls (flash, rays, confetti, shake); bigger for rarer tiers
@@ -675,7 +694,7 @@ const SETTINGS = {
   textColor:   "#e8e6e3",
   realPieces:  true,       // proper chess piece images (needs internet), false = text symbols
   showStatusText: false,   // true = shows connection status in the bottom-left corner
-  onlyOncePerUser: true,   // ignore repeat follow events from the same person this stream
+  onlyOncePerUser: true,   // each person only ever gets ONE spin: unfollowing and following again does nothing (remembered across streams)
 
   // Lichess: pulls a fresh sacrifice from a real game for every follow.
   // If Lichess can't be reached, the famous brilliancies below are used instead.
@@ -707,14 +726,33 @@ const SETTINGS = {
   likeGoal: 1000,            // likes per goal (0 = off)
   likeBarOnOverlay: false,
   // Like milestones: reaching these totals in one stream gives chat a guaranteed pull (with the full cutscene)
+  likeGoalNearMiss: true,
+  likeGoalSpinSeconds: 10,   // like-goal bonus rounds spin longer    // like-goal bonus rounds spin the reel and stop just short of a Transcendent (the odds are still the normal, fair ones)
   likeMilestones: { 10000: "legendary", 100000: "mythic" },   // false = show the bar as its own Link source (add ?likes to the address) so it never covers the card
 
   // Welcome new viewers with a small message when they join
   welcomeViewers: true,
 
   // End-of-stream recap: type !recap in your own chat (from your own account) to show it
-  hostUsername: "",          // your TikTok @handle without the @, e.g. "chesswizard"
+  hostUsername: "ovglz",          // your TikTok @handle without the @, e.g. "chesswizard" (needed for !recap and the song request commands)
+
+  // Song requests (shown with ?requests as its own Link source). Viewers type !play song - artist; you add them to Apple Music yourself.
+  songRequests: { enabled: true, perUser: 2, maxQueue: 10 },
   recapSeconds: 20,
+
+  // Crowd Boost: when more people are watching than usual, the odds go up for everyone.
+  // It uses the AVERAGE viewer count over the last 2 minutes, so people who scroll straight past barely count.
+  crowdBoost: {
+    enabled: true,
+    name: "Crowd Boost",
+    windowSeconds: 120,
+    holdMinutes: 5,      // once on, it stays on until the room has been quieter for this long
+    levels: [            // set from your usual ~10 viewers
+      { at: 14, color: "#3d8bfd", boost: { legendary: 2 } },
+      { at: 20, color: "#a855f7", boost: { legendary: 2, mythic: 2 } },
+      { at: 30, color: "#f0a500", boost: { legendary: 3, mythic: 2, transcendent: 2 } },
+    ],
+  },
 
   // Gift boost: gifters earn DOUBLE points on correct guesses for a number of rounds. More coins = more rounds. Never more than 2x.
   giftBoost: true,
@@ -801,12 +839,12 @@ const stage = document.getElementById("stage");
 // ?top=8 pins the card near the top of the screen (8% down) instead of the middle, so TikTok's chat never covers the A-D options.
 // Cutscenes still use the whole screen.
 const CARD_TOP = parseFloat(new URLSearchParams(location.search).get("top"));
-if (!isNaN(CARD_TOP) && !/leaderboard|likes|tracker/.test(location.search)) {
+if (!isNaN(CARD_TOP) && !/leaderboard|likes|tracker|requests/.test(location.search)) {
   stage.style.alignItems = "flex-start"; stage.style.boxSizing = "border-box";
   stage.style.paddingTop = Math.max(0, Math.min(80, CARD_TOP)) + "vh";
 }
 // The card normally sits smaller over the board. For the big cutscenes it grows to full size, then shrinks back.
-const STAGE_SCALING = !/leaderboard|likes|tracker/.test(location.search) && SETTINGS.normalCardScale > 0 && SETTINGS.normalCardScale < 1;
+const STAGE_SCALING = !/leaderboard|likes|tracker|requests/.test(location.search) && SETTINGS.normalCardScale > 0 && SETTINGS.normalCardScale < 1;
 let stageScale = 1;
 function setStageScale(s, ms = 600) {
   if (!STAGE_SCALING) return Promise.resolve();
@@ -822,6 +860,16 @@ statusEl.style.display = showStatus ? "block" : "none";
 
 const queue = [];
 const seen = new Set();
+// everyone who has ever had a follow spin, so unfollow + refollow can't farm spins (kept across streams and restarts)
+const FOLLOWED_KEY = "brilliantMoveFollowed";
+const SAVE_FOLLOWED = !/[?&](test|try)(=|&|$)/.test(location.search);
+try { (JSON.parse(localStorage.getItem(FOLLOWED_KEY) || "[]")).forEach(k => seen.add(k)); } catch (e) {}
+let followedTimer = null;
+function saveFollowed() {
+  if (!SAVE_FOLLOWED) return;
+  clearTimeout(followedTimer);
+  followedTimer = setTimeout(() => { try { localStorage.setItem(FOLLOWED_KEY, JSON.stringify([...seen].slice(-50000))); } catch (e) {} }, 1000);
+}
 let busy = false, lastPick = -1;
 
 function parseFen(fen) {
@@ -858,7 +906,7 @@ const RARITY_BLURB = {
   transcendent: "UNDERPROMOTION. The rarest move in chess.",
 };
 function rarityOdds(k) {
-  const c = SETTINGS.rarityChances, total = Object.keys(RARITY).reduce((s, x) => s + (c[x] || 0), 0);
+  const c = effectiveChances(), total = Object.keys(RARITY).reduce((s, x) => s + (c[x] || 0), 0);
   const p = total ? (c[k] || 0) / total : 0;
   if (!p) return "never";
   if (p >= 0.1) return Math.round(p * 100) + "%";
@@ -867,7 +915,7 @@ function rarityOdds(k) {
 function buildCard(user, bril) {
   bril._mc = SETTINGS.multipleChoice && SETTINGS.guessSeconds > 0 ? buildChoices(bril) : null;
   const rar = rarityInfo(bril.rarity);
-  const spinHtml = SETTINGS.spin && bril.rarity !== "classic" && !user.bonus ? `<div class="spin"><div class="title">Pulling a brilliant move…</div>
+  const spinHtml = SETTINGS.spin && bril.rarity !== "classic" ? `<div class="spin"><div class="title">Pulling a brilliant move…</div>
       <div class="reelWin"><div class="rays"></div><div class="reelClip"><div class="reel"></div></div><div class="marker top"></div><div class="marker bot"></div></div><div class="landed">${rar.name}<small>${RARITY_BLURB[bril.rarity] || ""}</small>${
         SETTINGS.showOdds ? `<span class="pull">${/%$/.test(rarityOdds(bril.rarity)) ? rarityOdds(bril.rarity) + " chance" : "a " + rarityOdds(bril.rarity) + " pull!"}</span>` : ""}</div>${
         SETTINGS.showOdds ? `<div class="odds">${Object.keys(RARITY).map(k =>
@@ -988,6 +1036,194 @@ function chime() {
   else a.resume().then(() => playNotes(a)).catch(() => {});
 }
 
+
+// ================= SOUND EFFECTS =================
+// Every sound is generated in code: no files to upload, nothing copyrighted, and each one is timed to its animation.
+const SFX = (() => {
+  let ac = null, out = null, nb = null;
+  function ctx() {
+    if (!SETTINGS.sounds) return null;
+    ac = ac || getAudio(); if (!ac) return null;
+    if (ac.state !== "running") ac.resume().catch(() => {});
+    if (!out) {
+      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4;
+      out = ac.createGain(); out.gain.value = SETTINGS.sfxVolume; out.connect(comp); comp.connect(ac.destination);
+      nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return ac;
+  }
+  const now = (at = 0) => ac.currentTime + at;
+  function env(g, t, vol, a, dur) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(dur, a + .01));
+  }
+  function tone({ f = 440, f2, type = "sine", dur = .3, vol = .3, at = 0, a = .005, glide = "exp", dest } = {}) {
+    if (!ctx()) return; const t = now(at), o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) glide === "lin" ? o.frequency.linearRampToValueAtTime(f2, t + dur) : o.frequency.exponentialRampToValueAtTime(Math.max(1, f2), t + dur);
+    env(g, t, vol, a, dur); o.connect(g).connect(dest || out); o.start(t); o.stop(t + dur + .05);
+  }
+  function noise({ dur = .3, vol = .3, at = 0, type = "bandpass", f = 1000, f2, q = 1, a = .005 } = {}) {
+    if (!ctx()) return; const t = now(at), s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = nb; s.loop = true; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t);
+    if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    env(g, t, vol, a, dur); s.connect(fl).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + dur + .05);
+  }
+  const silent = { stop() {}, set() {} };
+  const S = {
+    // ---- everyday ----
+    click(v = 1) { tone({ f: 1900 + Math.random() * 300, type: "square", dur: .025, vol: .05 * v }); noise({ dur: .02, vol: .08 * v, type: "highpass", f: 3500 }); },
+    tick() { tone({ f: 1250, type: "square", dur: .04, vol: .06 }); tone({ f: 2500, dur: .03, vol: .04 }); },
+    tock() { tone({ f: 900, type: "square", dur: .04, vol: .06 }); },
+    land(r) {
+      if (r === "rare") { tone({ f: 659, type: "triangle", dur: .4, vol: .2 }); tone({ f: 988, type: "triangle", dur: .6, vol: .2, at: .1 }); }
+      else if (r === "epic") { [523, 659, 784, 1047].forEach((f, i) => tone({ f, type: "triangle", dur: .7, vol: .17, at: i * .07 })); noise({ dur: .9, vol: .08, type: "highpass", f: 6000, at: .2, a: .2 }); }
+      else tone({ f: 523, type: "triangle", dur: .35, vol: .22 });
+    },
+    ding() { [1319, 1976].forEach((f, i) => tone({ f, dur: 1.1, vol: .16, at: i * .03 })); },
+    sparkle() { [2093, 2637, 3136, 3951].forEach((f, i) => tone({ f, dur: .35, vol: .08, at: i * .05 })); },
+    aww() { tone({ f: 523, f2: 196, type: "triangle", dur: 1.1, vol: .22 }); tone({ f: 659, f2: 247, type: "triangle", dur: 1.1, vol: .12, at: .02 }); },
+    levelUp() { noise({ dur: .7, vol: .2, f: 300, f2: 4000, q: 2, a: .4 }); tone({ f: 55, f2: 45, dur: .9, vol: .35, at: .55 });
+      [523, 659, 784].forEach((f, i) => tone({ f, type: "triangle", dur: .6, vol: .14, at: .6 + i * .08 })); },
+    fanfare() { [523, 659, 784, 1047].forEach((f, i) => tone({ f, type: "triangle", dur: i === 3 ? 1.2 : .25, vol: .16, at: i * .14 })); S.bell(1047, .6); },
+    // ---- original Transcendent music: drops in on the explosion, builds during the flicker, full theme on the title, cuts on the final slam ----
+    music: (() => {
+      let timer = null, step = 0, nextT = 0, mode = "drop", modeAt = 0, bpm = 150, safety = null;
+      const MV = () => SETTINGS.musicVolume;
+      const spb = () => 60 / bpm / 4;                                  // one 16th note
+      // A minor: Am - F - C - G
+      const PROG = [[110, [220, 261.6, 329.6]], [87.31, [174.6, 220, 261.6]], [130.8, [261.6, 329.6, 392]], [98, [196, 246.9, 293.7]]];
+      const MEL = [[880, 0, 1046.5, 0, 1318.5, 1174.7, 1046.5, 987.8], [880, 0, 1046.5, 0, 880, 784, 698.5, 784],
+                   [784, 0, 1046.5, 0, 1318.5, 0, 1568, 1318.5], [987.8, 0, 1174.7, 0, 784, 0, 880, 987.8]];
+      // ---- anime opening section (the rebuild): 175 BPM, power chords, F - G - Em - Am ----
+      const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+      const AN = [[87.31, [349.2, 440, 523.3, 659.3]], [98, [392, 493.9, 587.3, 698.5]], [82.41, [329.6, 392, 493.9, 587.3]], [110, [440, 523.3, 659.3, 784]]];
+      const HOOK = [[76, 76, 77, 79, 0, 79, 81, 84], [83, 0, 81, 79, 81, 83, 0, 86], [79, 0, 76, 0, 74, 76, 79, 83], [84, 83, 81, 76, 81, 0, 76, 79]];
+      let amp = null;                                                    // distortion "guitar amp"
+      function guitarAmp() {
+        if (amp) return amp;
+        const ws = ac.createWaveShaper(), n = 1024, k = 60, curve = new Float32Array(n);
+        for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; curve[i] = (1 + k) * x / (1 + k * Math.abs(x)); }
+        ws.curve = curve; const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3200;
+        const g = ac.createGain(); g.gain.value = .16; ws.connect(lp).connect(g).connect(out);
+        return (amp = ws);
+      }
+      const power = (at, root, d, v = 1) => [1, 1.5, 2].forEach((m, j) => tone({ f: root * 2 * m, type: "sawtooth", dur: d, vol: .5 * v * MV(), at, dest: guitarAmp() }));
+      const kick = at => tone({ f: 160, f2: 42, dur: .32, vol: .6 * MV(), at });
+      const snare = (at, v = 1) => { noise({ dur: .14, vol: .28 * v * MV(), f: 1900, q: .8, at }); tone({ f: 220, f2: 140, dur: .09, vol: .18 * v * MV(), at }); };
+      const hat = (at, v = 1) => noise({ dur: .035, vol: .1 * v * MV(), type: "highpass", f: 8000, at });
+      const crash = at => noise({ dur: 1.6, vol: .25 * MV(), type: "highpass", f: 5000, f2: 3000, at });
+      const bass = (at, f, d) => { tone({ f, type: "triangle", dur: d, vol: .26 * MV(), at }); tone({ f, type: "square", dur: d * .7, vol: .05 * MV(), at }); };
+      const lead = (at, f, d, v = 1) => { tone({ f, type: "square", dur: d, vol: .05 * v * MV(), at }); tone({ f: f * 1.004, type: "sawtooth", dur: d, vol: .03 * v * MV(), at }); };
+      const pad = (at, ch, d) => ch.forEach(f => [-3, 3].forEach(dt => tone({ f: f + dt, type: "sawtooth", dur: d, vol: .02 * MV(), a: .25, at, glide: "lin" })));
+      function sched(t, s) {
+        const at = Math.max(0, t - ac.currentTime), bar = Math.floor(s / 16) % 4, i = s % 16, [root, ch] = PROG[bar], ms = s - modeAt;
+        if (mode === "build") {                                            // snare roll that speeds up and gets louder
+          if (i % (ms >= 16 ? 1 : 2) === 0) snare(at, .35 + Math.min(1, ms / 32) * .8);
+          if (i % 4 === 0) { kick(at); bass(at, root, spb() * 4); }
+          if (i % 2 === 0) lead(at, ch[(ms / 2) % 3 | 0] * 2 * (ms >= 16 ? 2 : 1), spb() * 1.5, .6);
+          return;
+        }
+        if (mode === "drive") {                                            // ANIME OPENING
+          const [aroot, ach] = AN[bar], fill = bar === 3 && i >= 12;
+          if (i === 0 && bar === 0) crash(at);
+          if (i === 0 || i === 6 || i === 8 || i === 10) kick(at);
+          if (fill) snare(at, .6 + (i - 12) * .15); else if (i === 4 || i === 12) snare(at, 1.1);
+          if (i % 2 === 0) hat(at, i % 4 ? .6 : 1);
+          if (i % 2 === 0) power(at, aroot, spb() * (i % 4 ? 1.4 : 1.9), i % 4 ? .7 : 1);        // palm-muted 8ths, accents on the beat
+          if (i % 2 === 0) bass(at, aroot * (i === 14 ? 2 : 1), spb() * 1.8);
+          if (i === 0) pad(at, ach, spb() * 16);
+          lead(at, ach[i % 4] * 2, spb() * .7, .22);                                             // sparkle arpeggio
+          if (i % 2 === 0 && HOOK[bar][i / 2]) lead(at, mf(HOOK[bar][i / 2]), spb() * 1.9, 1.25); // the hook
+          return;
+        }
+        if (i % 4 === 0) kick(at);
+        if (i === 4 || i === 12) snare(at);
+        hat(at, i % 2 ? 1 : .5);
+        if (i % 2 === 0) bass(at, root * (i % 4 === 2 ? 2 : 1), spb() * 1.8);
+        if (i === 0) pad(at, ch.map(f => f * 2), spb() * 16);
+        if (mode === "drop") lead(at, ch[i % 3] * 2, spb() * .9, .7);
+        else lead(at, ch[i % 3] * 2, spb() * .9, .7);
+      }
+      const pump = () => { while (nextT < ac.currentTime + .15) { sched(nextT, step); nextT += spb(); step++; } };
+      return {
+        start() {
+          if (!SETTINGS.music || !ctx()) return;
+          clearInterval(timer); mode = "drop"; step = 0; modeAt = 0; bpm = 150; nextT = ac.currentTime + .02;
+          crash(0); timer = setInterval(pump, 25); pump();
+          clearTimeout(safety); safety = setTimeout(() => this.stop(), 45000);   // never runs on by mistake
+        },
+        section(m) {
+          if (!timer) return;
+          mode = m; modeAt = step;
+          if (m === "build") noise({ dur: 2.6, vol: .14 * MV(), type: "highpass", f: 400, f2: 7000, a: 2.4 });   // riser
+          if (m === "drive") { bpm = 175; step = Math.ceil(step / 64) * 64; modeAt = step; crash(0); kick(0); }   // up-tempo, start on bar 1
+        },
+        stop() { clearInterval(timer); timer = null; clearTimeout(safety); },
+      };
+    })(),
+    // ---- cinematic ----
+    boom(v = 1) { tone({ f: 130, f2: 38, dur: 1.1, vol: .55 * v }); noise({ dur: .5, vol: .25 * v, type: "lowpass", f: 900, f2: 120 }); },
+    impact(v = 1) { tone({ f: 160, f2: 45, dur: .6, vol: .55 * v }); noise({ dur: .18, vol: .35 * v, type: "lowpass", f: 2500, f2: 300 }); noise({ dur: .05, vol: .2 * v, type: "highpass", f: 3000 }); },
+    swell(dur = 1.4) { [55, 82.4, 110].forEach(f => tone({ f, type: "sawtooth", dur, vol: .06, a: dur * .8, glide: "lin" })); },
+    curtain() { noise({ dur: .7, vol: .22, type: "lowpass", f: 1400, f2: 250, a: .08 }); },
+    choir(root = 220, dur = 2.4, v = 1) { [1, 1.26, 1.5, 2].forEach(m => [-4, 4].forEach(dt => tone({ f: root * m + dt, type: "sawtooth", dur, vol: .03 * v, a: .6, glide: "lin" }))); },
+    bell(f = 880, v = 1) { [1, 2.76, 5.4, 8.93].forEach((m, i) => tone({ f: f * m, dur: 2.2 / (i + 1), vol: .14 * v / (i + 1) })); },
+    crackle(dur = .6) { for (let i = 0; i < 14; i++) noise({ dur: .02, vol: .12, type: "highpass", f: 2500 + Math.random() * 3000, at: Math.random() * dur }); },
+    glass(v = 1) { noise({ dur: .7, vol: .35 * v, type: "highpass", f: 2500, f2: 6000 });
+      for (let i = 0; i < 18; i++) tone({ f: 2500 + Math.random() * 4000, dur: .12 + Math.random() * .3, vol: .05 * v, at: Math.random() * .4 }); },
+    plink(n) { const sc = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; tone({ f: 523 * Math.pow(2, sc[n % sc.length] / 12) * (n >= sc.length ? 2 : 1), dur: .3, vol: .1 }); },
+    rewind(dur = 1.5) { tone({ f: 180, f2: 1400, type: "sawtooth", dur, vol: .05, glide: "lin" }); noise({ dur, vol: .07, f: 800, f2: 4000, q: 3 }); },
+    projector() { if (!ctx()) return silent; let on = true;
+      const tk = () => { if (!on) return; noise({ dur: .025, vol: .06, type: "bandpass", f: 1800, q: 4 }); setTimeout(tk, 70 + Math.random() * 20); }; tk();
+      return { stop() { on = false; }, set() {} }; },
+    filmSnap() { noise({ dur: .08, vol: .4, type: "highpass", f: 2000 }); tone({ f: 300, f2: 80, dur: .15, vol: .2 }); },
+    stutter(dur = .5) { for (let t = 0; t < dur; t += .06) if (Math.random() < .6) tone({ f: 110 + Math.random() * 400, type: "square", dur: .04, vol: .07, at: t }); },
+    blip(hi) { tone({ f: hi ? 1320 : 880, f2: hi ? 1760 : 1100, type: "square", dur: .09, vol: .08 }); },
+    static() { if (!ctx()) return silent; const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = nb; s.loop = true; fl.type = "bandpass"; fl.frequency.value = 2500; fl.Q.value = .7; g.gain.setValueAtTime(.0001, ac.currentTime);
+      s.connect(fl).connect(g).connect(out); s.start();
+      return { set(v) { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(Math.max(.0001, g.gain.value), ac.currentTime); g.gain.linearRampToValueAtTime(v, ac.currentTime + .3); },
+               stop() { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(g.gain.value, ac.currentTime); g.gain.linearRampToValueAtTime(.0001, ac.currentTime + .05); s.stop(ac.currentTime + .1); } }; },
+    creak(depth = 1) { tone({ f: 70 + depth * 10, f2: 50, type: "sawtooth", dur: .4, vol: .08 }); noise({ dur: .35, vol: .1, type: "bandpass", f: 400, f2: 250, q: 6 });
+      tone({ f: 90 - depth * 10, f2: 35, dur: .45, vol: .35 + depth * .1, at: .3 }); },
+    shing() { noise({ dur: .4, vol: .2, type: "highpass", f: 3000, f2: 9000 }); [2637, 3951, 5274].forEach((f, i) => tone({ f, dur: 1 - i * .2, vol: .07 })); },
+    heartbeat() { if (!ctx()) return silent; let on = true, gap = 950;
+      const beat = () => { if (!on) return; tone({ f: 60, f2: 40, dur: .18, vol: .45 }); tone({ f: 55, f2: 38, dur: .2, vol: .32, at: .22 });
+        gap = Math.max(380, gap - 60); setTimeout(beat, gap); }; beat();
+      return { stop() { on = false; }, set() {} }; },
+    whoosh(v = 1) { noise({ dur: .3, vol: .3 * v, f: 2500, f2: 250, q: 1.5 }); },
+    slice(i = 0) { noise({ dur: .13, vol: .28, type: "highpass", f: 7000, f2: 1500 }); tone({ f: 3200 - i * 120, f2: 700, type: "sawtooth", dur: .1, vol: .05 }); },
+    blast() { S.glass(1.3); S.boom(1.3); noise({ dur: 1.6, vol: .25, type: "lowpass", f: 3000, f2: 80 }); },
+    shimmer(dur = 2) { [1319, 1760, 2637].forEach((f, i) => tone({ f, dur, vol: .045, a: dur * .7, at: i * .05, glide: "lin" })); },
+    flick(n) { tone({ f: 300 + n * 45, type: "square", dur: .04, vol: .06 }); },
+    ink() { for (let i = 0; i < 7; i++) noise({ dur: .07, vol: .09, f: 2500 + Math.random() * 1500, q: 3, at: i * .09 }); },
+    thwack() { noise({ dur: .1, vol: .35, type: "lowpass", f: 1800, f2: 400 }); tone({ f: 170, f2: 60, dur: .22, vol: .4 }); },
+    rumble() { if (!ctx()) return silent; const t = ac.currentTime, s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+      s.buffer = nb; s.loop = true; fl.type = "lowpass"; fl.frequency.value = 140; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.5, t + .4);
+      lfo.frequency.value = 9; lg.gain.value = .15; lfo.connect(lg).connect(g.gain); s.connect(fl).connect(g).connect(out); s.start(); lfo.start();
+      return { stop() { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(g.gain.value, ac.currentTime); g.gain.linearRampToValueAtTime(.0001, ac.currentTime + .1);
+        s.stop(ac.currentTime + .15); lfo.stop(ac.currentTime + .15); }, set() {} }; },
+  };
+  return S;
+})();
+// reel clicks: one click each time a tile passes the marker
+function reelTicker(reel, TILE, loud) {
+  if (!SETTINGS.sounds || !SETTINGS.reelClicks) return () => {};
+  let last = null, on = true;
+  const step = () => {
+    if (!on) return;
+    const m = getComputedStyle(reel).transform, x = m && m !== "none" ? +m.split(",")[4] : 0;
+    const idx = Math.floor((-x + BW / 2) / TILE);
+    if (last !== null && idx !== last) SFX.click(loud ? 1.4 : 1);
+    last = idx; requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  return () => { on = false; };
+}
+
 // ================= EFFECTS =================
 const FX = (() => {
   const cv = document.getElementById("fx"), ctx = cv.getContext("2d"), flashEl = document.getElementById("flash");
@@ -1095,6 +1331,7 @@ async function legendaryCutscene(card, bril) {
   lines.forEach(pl => { const len = pl.getTotalLength(); pl.style.strokeDasharray = len; pl.style.strokeDashoffset = len; });
 
   // 1. LIGHTS DOWN: dark, a gold spotlight from above, drifting gold dust, velvet curtains close in
+  SFX.boom(.5); SFX.swell(1.4); SFX.curtain();
   L.querySelector(".dim").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "forwards" });
   L.querySelector(".beam").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 200, fill: "forwards" });
   cl.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(0)" }], { duration: 650, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
@@ -1102,17 +1339,20 @@ async function legendaryCutscene(card, bril) {
   await wait(550);
 
   // 2. THE CORONATION: the queen rises slowly into the light, a shine sweeps her crown
+  SFX.choir(220, 2.8);
   queen.animate([{ opacity: 0, transform: "translateY(140px) scale(.7)" }, { opacity: 1, transform: "translateY(0) scale(1)" }],
     { duration: 1400, easing: "cubic-bezier(.15,.75,.25,1)", fill: "forwards" });
   await wait(750);
   L.querySelector(".ltitle").animate([{ opacity: 0, letterSpacing: ".6em" }, { opacity: 1, letterSpacing: ".22em" }], { duration: 700, fill: "forwards" });
   await wait(250);
+  SFX.bell(880, .8);
   L.querySelector(".shine").animate([{ transform: "translateX(-160%) skewX(-18deg)" }, { transform: "translateX(160%) skewX(-18deg)" }],
     { duration: 750, easing: "ease-in-out", fill: "forwards" });
   L.querySelector(".lsub").animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 500, fill: "forwards" });
   await wait(1100);
 
   // 3. THE SACRIFICE: stillness, golden cracks spread, she shatters into shards that hang in the air
+  setTimeout(() => SFX.crackle(.7), 300);
   await wait(300);
   lines.forEach((pl, i) => pl.animate([{ strokeDashoffset: pl.style.strokeDashoffset }, { strokeDashoffset: 0 }],
     { duration: 380, delay: i * 70, easing: "ease-in", fill: "forwards" }));
@@ -1128,7 +1368,7 @@ async function legendaryCutscene(card, bril) {
     s.style.left = x + "px"; s.style.top = y + "px"; L.appendChild(s);
     shards.push({ s, x, y });
   }
-  FX.flash("#ffd166", .35, 380);
+  FX.flash("#ffd166", .35, 380); SFX.glass();
   queen.style.opacity = 0; queen.getAnimations().forEach(a => a.cancel()); queen.style.opacity = 0;
   shards.forEach(({ s, x, y }) => {
     const a = Math.random() * Math.PI * 2, d = 10 + Math.random() * 30;
@@ -1157,6 +1397,7 @@ async function legendaryCutscene(card, bril) {
     sq.animate([{ opacity: 0, background: "#f3cf6a" }, { opacity: 1, background: "#f3cf6a", offset: .45 }, { opacity: 1, background: col }],
       { duration: 520, delay: diag * 38, fill: "forwards" });
   }
+  SFX.curtain();
   cl.animate([{ transform: "translateX(0)" }, { transform: "translateX(-100%)" }], { duration: 700, easing: "cubic-bezier(.6,0,.4,1)", fill: "forwards" });
   cr.animate([{ transform: "translateX(0)" }, { transform: "translateX(100%)" }], { duration: 700, easing: "cubic-bezier(.6,0,.4,1)", fill: "forwards" });
   await wait(350);
@@ -1173,6 +1414,7 @@ async function legendaryCutscene(card, bril) {
         const el = document.createElement("piece");
         Object.assign(el.style, { position: "absolute", left: x + "px", top: y + "px", width: SQ + "px", height: SQ + "px", zIndex: 3 });
         setPiece(el, p); el.style.transition = "none"; bd.appendChild(el);
+        SFX.plink(i);
         el.animate([{ transform: "scale(1.4)", filter: "brightness(2.2)" }, { transform: "scale(1)", filter: "none" }], { duration: 260, easing: "ease-out" });
         FX.burst(tx, ty, 6, ["#ffd166", "#fff2c2"], .35);
       });
@@ -1228,6 +1470,7 @@ async function mythicCutscene(card, bril) {
   const flicker = L.animate([{ opacity: 1 }, { opacity: .9 }, { opacity: 1 }, { opacity: .94 }, { opacity: 1 }], { duration: 400, iterations: Infinity });
 
   // 1. DRAIN TO SEPIA
+  const proj = SFX.projector(); SFX.filmSnap();
   card.style.transition = "filter .6s ease";
   card.style.filter = "sepia(1) contrast(1.1) brightness(.85)";
   L.querySelector(".tint").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: "forwards" });
@@ -1235,6 +1478,7 @@ async function mythicCutscene(card, bril) {
   await wait(500);
 
   // 2. REWIND THE YEARS
+  SFX.rewind(1.6);
   const yEl = L.querySelector(".year"), lbl = L.querySelector(".yearlbl");
   yEl.animate([{ opacity: 0, transform: "scale(1.3)" }, { opacity: 1, transform: "scale(1)" }], { duration: 250, fill: "forwards" });
   lbl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: "forwards" });
@@ -1258,7 +1502,7 @@ async function mythicCutscene(card, bril) {
   halfL.animate([{ transform: "translateX(-110%)" }, { transform: "translateX(0)" }], inOpts);
   halfR.animate([{ transform: "translateX(110%)" }, { transform: "translateX(0)" }], inOpts);
   await wait(380);
-  FX.shake(L, 8, 350);
+  FX.shake(L, 8, 350); SFX.boom(1);
   L.querySelector(".vs").animate([{ opacity: 0, transform: "scale(3) rotate(-25deg)" }, { opacity: 1, transform: "scale(1) rotate(-8deg)" }],
     { duration: 380, easing: "cubic-bezier(.2,1.5,.4,1)", fill: "forwards" });
   await wait(250);
@@ -1308,7 +1552,7 @@ async function mythicCutscene(card, bril) {
       { transform: "scale(1.06)", opacity: .8 }, { transform: "scale(1)", opacity: 1 }], { duration: 180, easing: "steps(4)" });
     return el;
   };
-  for (const [sq, p] of order) { place(sq, p); await wait(55); }
+  for (const [sq, p] of order) { place(sq, p); SFX.click(1.6); await wait(55); }
   await wait(250);
   // projector flicker across the finished board
   board.animate([{ opacity: 1 }, { opacity: .55 }, { opacity: 1 }, { opacity: .75 }, { opacity: 1 }], { duration: 420, easing: "steps(5)" });
@@ -1316,12 +1560,13 @@ async function mythicCutscene(card, bril) {
   await wait(800);
 
   // 7. FILM SNAP: colour floods back, straight into the guessing round
+  SFX.filmSnap(); SFX.shimmer(.9);
   FX.flash("#ff4d6d", .5, 500);
   card.style.filter = "";
   board.style.filter = "none";
   await L.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" }).finished;
   if (spin) spin.style.transition = "";
-  live = false; flicker.cancel();
+  live = false; flicker.cancel(); proj.stop();
   L.classList.remove("on"); L.innerHTML = ""; L.getAnimations().forEach(a => a.cancel());
   setTimeout(() => { card.style.transition = ""; }, 700);
 }
@@ -1342,6 +1587,7 @@ function kingBubble(layer, tileEl) {
       const r = tileEl.getBoundingClientRect();
       bub.style.left = (r.left + r.width / 2) + "px"; bub.style.top = (r.top - 4) + "px"; bub.style.opacity = 1;
       bub.textContent = t;
+      if (t !== "…") SFX.blip(/!/.test(t));
       bub.animate([{ transform: "translate(-50%,-100%) scale(.3)" }, { transform: "translate(-50%,-100%) scale(1.25)" }, { transform: "translate(-50%,-100%) scale(1)" }],
         { duration: 220, easing: "steps(3)" });
     },
@@ -1357,6 +1603,7 @@ async function mythicScare(card, tile) {
   const lbl = tile.querySelector(".lbl"), orig = lbl.textContent, bub = kingBubble(layer, tile);
   tile.classList.add("glitch"); card.classList.add("glitch1");
   const iv = setInterval(() => lbl.textContent = scramble(orig), 70);
+  SFX.stutter(1.6);
   await wait(500); bub.say("?");
   await wait(800); bub.say("?!"); card.classList.replace("glitch1", "glitch2");
   await wait(700);
@@ -1374,6 +1621,7 @@ async function transcendentHijack(card, spin, reel, win, fake, over) {
   const rc = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r }; };
 
   // 1. it "lands" on Mythic
+  SFX.boom(.6);
   kingTile.classList.add("win"); reel.classList.add("settled");
   landed.textContent = RARITY.mythic.name; landed.style.color = RARITY.mythic.color;
   landed.classList.add("show", "slam");
@@ -1383,9 +1631,10 @@ async function transcendentHijack(card, spin, reel, win, fake, over) {
   // 2. ...why has it glitched
   const lbl = kingTile.querySelector(".lbl"), origL = lbl.textContent, bub = kingBubble(layer, kingTile);
   kingTile.classList.add("glitch");
+  const stat = SFX.static(); stat.set(.03); SFX.stutter(.6);
   const iv = setInterval(() => { lbl.textContent = scramble(origL); landed.textContent = scramble(RARITY.mythic.name); }, 70);
   await wait(700); bub.say("…");
-  await wait(1100); card.classList.add("glitch1"); bub.say("?");
+  await wait(1100); card.classList.add("glitch1"); bub.say("?"); stat.set(.07); SFX.stutter(.5);
   await wait(1000);
 
   // 3. the tile past the marker cracks, rainbow light leaks out, and something starts PULLING the reel
@@ -1398,7 +1647,7 @@ async function transcendentHijack(card, spin, reel, win, fake, over) {
     const w0 = rc(win); FX.burst(w0.x, w0.y, 16 + dist, FX.RAINBOW, .5 + dist / 60);
     await reel.animate([{ transform: `translateX(${fake}px)` }, { transform: `translateX(${fake - dist}px)` }],
       { duration: 280, easing: "cubic-bezier(.6,0,.9,.6)", fill: "forwards" }).finished;
-    FX.shake(card, 4 + dist / 5, 260);
+    FX.shake(card, 4 + dist / 5, 260); SFX.creak(dist / 22); stat.set(.06 + dist / 300);
     if (label) bub.say(label);
     await wait(140);
     await reel.animate([{ transform: `translateX(${fake - dist}px)` }, { transform: `translateX(${fake + 5}px)`, offset: .7 }, { transform: `translateX(${fake}px)` }],
@@ -1428,10 +1677,11 @@ async function transcendentHijack(card, spin, reel, win, fake, over) {
   layer.appendChild(hero);
   wp.style.visibility = "hidden";
   win.querySelector(".tleak").remove();
-  FX.flash("#fff", .6, 220); FX.burst(w0.x, w0.y, 80, FX.RAINBOW, 1.1); FX.shock(w0.x, w0.y, "#e879f9", 7, 500);
+  FX.flash("#fff", .6, 220); SFX.glass(); FX.burst(w0.x, w0.y, 80, FX.RAINBOW, 1.1); FX.shock(w0.x, w0.y, "#e879f9", 7, 500);
   await hero.animate([{ transform: "none" }, { transform: "translateY(-46px)", offset: .45 }, { transform: "none" }],
     { duration: 460, easing: "cubic-bezier(.3,.7,.4,1)" }).finished;
   FX.shake(card, 5, 200);
+  SFX.shing();
   sword.animate([{ transform: "rotate(30deg)" }, { transform: "rotate(-62deg)" }], { duration: 280, easing: "cubic-bezier(.2,1.4,.4,1)", fill: "forwards" });
   await wait(300);
   sword.animate([{ filter: "drop-shadow(0 0 2px #fff)" }, { filter: "drop-shadow(0 0 12px #fff) drop-shadow(0 0 22px #e879f9)" }, { filter: "drop-shadow(0 0 2px #fff)" }], { duration: 420 });
@@ -1439,6 +1689,7 @@ async function transcendentHijack(card, spin, reel, win, fake, over) {
   return {
     hero, sword, layer, bub, kingTile, wpr,
     cleanup() {
+      stat.stop();
       clearInterval(iv); lbl.textContent = origL; kingTile.classList.remove("glitch", "win");
       landed.classList.remove("show", "slam"); landed.innerHTML = savedLanded; landed.style.color = "";
       card.classList.remove("glitch1", "glitch2");
@@ -1459,6 +1710,7 @@ async function promoReveal(bril, wrap, flip, mover) {
   layer.style.filter = "invert(1) contrast(2)"; setTimeout(() => layer.style.filter = "", 110);
   await p.animate([{ transform: "scale(0) rotate(-40deg)" }, { transform: "scale(3.4) rotate(8deg)", offset: .7 }, { transform: "scale(3) rotate(0)" }],
     { duration: 360, easing: "steps(5)", fill: "forwards" }).finished;
+  SFX.impact(1); SFX.bell(660, 1); SFX.sparkle();
   FX.burst(innerWidth / 2, innerHeight / 2, 150, FX.RAINBOW, 1.5); FX.shock(innerWidth / 2, innerHeight / 2, "#e879f9", 14, 800);
   FX.shake(layer, 10, 400);
   p.animate([{ transform: "scale(3)" }, { transform: "scale(3.25)" }, { transform: "scale(3)" }], { duration: 500, iterations: 3, easing: "steps(3)" });
@@ -1469,7 +1721,7 @@ async function promoReveal(bril, wrap, flip, mover) {
   layer.querySelector(".dim").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" });
   layer.querySelector(".rays").animate([{ opacity: .5 }, { opacity: 0 }], { duration: 250, fill: "forwards" });
   await p.animate([{ transform: "scale(3)" }, { transform: `translate(${tx}px, ${ty}px) scale(${sqR.width / S})` }], { duration: 380, easing: "steps(6)", fill: "forwards" }).finished;
-  FX.flash("#fff", .6, 250); FX.burst(sqX, sqY, 50, FX.RAINBOW, .8);
+  FX.flash("#fff", .6, 250); SFX.thwack(); SFX.sparkle(); FX.burst(sqX, sqY, 50, FX.RAINBOW, .8);
   layer.remove();
   document.body.classList.remove("cine");
 }
@@ -1527,6 +1779,7 @@ async function transcendentCutscene(card, tile, bril, fight) {
     const glow = (cx, cy, size, cls, parent) => { const g = document.createElement("div"); g.className = "duelGlow " + cls;
       Object.assign(g.style, { left: (cx - size / 2) + "px", top: (cy - size / 2) + "px", width: size + "px", height: size + "px" }); parent.appendChild(g); return g; };
     dark.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-in", fill: "forwards" });
+    let heart = null; setTimeout(() => { heart = SFX.heartbeat(); }, 1300);   // silence... then a heartbeat
     // the camera glides the pair to the centre of the screen, then keeps pushing in, never stopping
     const midX = (kc.x + pcx) / 2, midY = kc.y, CX = W / 2, CY = H * .46;
     const Z = Math.max(1.6, Math.min(3.2, W * .72 / (Math.abs(pcx - kc.x) + kpr.width * 2.6)));
@@ -1561,6 +1814,7 @@ async function transcendentCutscene(card, tile, bril, fight) {
       const g = fh.cloneNode(true); g.style.left = (wpr.left + dashX * k / 5) + "px"; g.style.opacity = .45; fl.appendChild(g);
       g.animate([{ opacity: .45 }, { opacity: 0 }], { duration: 320, delay: k * 22, fill: "forwards" }).finished.then(() => g.remove());
     }
+    if (heart) heart.stop(); SFX.whoosh(1.2);
     fh.animate([{ transform: "none" }, { transform: `translateX(${dashX}px)` }], { duration: 130, easing: "cubic-bezier(.9,0,1,1)", fill: "forwards" });
     fl.animate([{ transform: camS(Z) }, { transform: camK(Zf) }], { duration: 170, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });   // whip onto the king with the dash
     camA.cancel();
@@ -1582,7 +1836,7 @@ async function transcendentCutscene(card, tile, bril, fight) {
     };
     const N = 9;
     for (let s = 0; s < N; s++) {
-      slashAt((s / N) * Math.PI + (Math.random() - .5) * .25, 0);
+      slashAt((s / N) * Math.PI + (Math.random() - .5) * .25, 0); SFX.slice(s);
       fl.style.filter = s % 2 ? "" : "invert(1) contrast(2)";
       FX.shake(fl, 6, 120);
       await wait(s < 3 ? 160 : 95);
@@ -1605,7 +1859,7 @@ async function transcendentCutscene(card, tile, bril, fight) {
     glass.style.opacity = 0;
     L.appendChild(glass);
     // the king's silhouette cracks first...
-    kingC.style.filter = "drop-shadow(0 0 6px #fff) drop-shadow(0 0 16px #ff4d6d)";
+    kingC.style.filter = "drop-shadow(0 0 6px #fff) drop-shadow(0 0 16px #ff4d6d)"; SFX.crackle(.8);
     FX.shake(kingC, 5, 400);
     await wait(420);
     glass.style.opacity = 1;
@@ -1633,7 +1887,7 @@ async function transcendentCutscene(card, tile, bril, fight) {
       s.animate([{ transform: "none" }, { transform: `translate(${Math.cos(m) * d}px, ${Math.sin(m) * d}px) rotate(${(Math.random() - .5) * 90}deg) scale(1.15)` }],
         { duration: 700, easing: "cubic-bezier(.15,.8,.3,1)", fill: "forwards" });
     });
-    FX.flash("#fff", .85, 320);
+    FX.flash("#fff", .85, 320); SFX.blast(); SFX.music.start();   // THE DROP
     FX.burst(kS.x, kS.y, 170, FX.RAINBOW, 1.5);
     FX.shock(kS.x, kS.y, "#ff4d6d", 10, 700); FX.shock(kS.x, kS.y, "#2ad1a3", 12, 800, 120); FX.shock(kS.x, kS.y, "#e879f9", 14, 900, 240);
     await wait(520);
@@ -1653,6 +1907,7 @@ async function transcendentCutscene(card, tile, bril, fight) {
     heroEl.style.transform = "scale(1)"; heroEl.style.opacity = 0;
     await zoom.finished;      // the camera lands exactly on the pawn, the same size and spot as the big pawn
     await wait(250);
+    SFX.shimmer(1.6);
     L.querySelector(".whiteout").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-in-out", fill: "forwards" });
     heroEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-in-out", fill: "forwards" });
     await wait(720);
@@ -1671,10 +1926,11 @@ async function transcendentCutscene(card, tile, bril, fight) {
   await wait(700);
 
   // 7. FLICK through every piece, faster and faster, then snap back to the pawn
+  SFX.music.section("build");
   const cycle = ["n", "b", "r", "q", "k"];
   let delay = 210, i = 0;
   while (delay > 34) {
-    setPiece(hp, cycle[i++ % cycle.length]);
+    setPiece(hp, cycle[i++ % cycle.length]); SFX.flick(i);
     hp.animate([{ transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: Math.max(delay, 60) });
     await wait(delay);
     delay *= .9;
@@ -1684,6 +1940,7 @@ async function transcendentCutscene(card, tile, bril, fight) {
   FX.burst(W / 2, H * .46, 120, FX.RAINBOW, 1.4);
 
   // 8. TITLE SLAM
+  SFX.impact(1.1); SFX.choir(262, 2.2, 1.2); SFX.music.section("drive");
   L.querySelector(".ctitle").animate([{ opacity: 0, transform: "scale(3) skewX(-12deg)", filter: "blur(6px)" },
     { opacity: 1, transform: "scale(1) skewX(-12deg)", filter: "blur(0)" }], { duration: 420, easing: "cubic-bezier(.2,1.3,.4,1)", fill: "forwards" });
   await wait(250);
@@ -1708,16 +1965,19 @@ async function transcendentCutscene(card, tile, bril, fight) {
   const pxy = xy(pawnSq, flip), hr = hero.getBoundingClientRect();
   const tx = br.left + pxy.x + SQ / 2 - (hr.left + hr.width / 2), ty = br.top + pxy.y + SQ / 2 - (hr.top + hr.height / 2);
   // the pawn dives onto its square in choppy frames
+  SFX.whoosh(.9);
   await hero.animate([{ transform: "scale(1)" }, { transform: `translate(${tx * .3}px, ${ty * .3 - 70}px) scale(1.3) rotate(-10deg)`, offset: .4 },
     { transform: `translate(${tx}px, ${ty}px) scale(${SQ / 230})` }], { duration: 560, easing: "steps(7)", fill: "forwards" }).finished;
   if (bril) setPiece(hp, bril.flip ? "p" : "P");
   hero.style.zIndex = 13;   // above the new board, below the manga panels
   // FREEZE FRAME
+  SFX.impact(.9);
   await impactFrame(140);
   FX.shake(board, 8, 260);
   await wait(450);
 
   // the grid is inked on, racing out from the pawn
+  SFX.ink();
   const pr = pxy.y / SQ + .5, pcI = pxy.x / SQ + .5;
   const rough = (x1, y1, x2, y2) => { const pts = []; for (let k = 0; k <= 6; k++) { const f = k / 6, j = k && k < 6 ? (Math.random() - .5) * 3 : 0;
     pts.push((x1 + (x2 - x1) * f + (y1 === y2 ? 0 : j)).toFixed(1) + "," + (y1 + (y2 - y1) * f + (y1 === y2 ? j : 0)).toFixed(1)); } return pts.join(" "); };
@@ -1734,6 +1994,7 @@ async function transcendentCutscene(card, tile, bril, fight) {
   await wait(760);
 
   // HARD CUT to colour, printed with halftone dots like a comic page
+  SFX.thwack();
   for (let f = 0; f < 8; f++) for (let r = 0; r < 8; r++) {
     const name = "abcdefgh"[f] + (r + 1), { x, y } = xy(name, flip), light = (f + r) % 2;
     const sq = document.createElement("div");
@@ -1764,6 +2025,7 @@ async function transcendentCutscene(card, tile, bril, fight) {
     mp.appendChild(pnl);
     const S = 64, sc = Math.min(3.4, PW * 1.35 / S), pc0 = bigPiece(stars[i], S, pnl);
     pc0.style.left = (cx - S / 2) + "px"; pc0.style.top = (H / 2 - S / 2) + "px";
+    SFX.thwack();
     pnl.animate([{ transform: `translateY(${i % 2 ? 60 : -60}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 120, easing: "steps(2)", fill: "both" });
     pc0.animate([{ transform: `scale(${sc * 1.8}) rotate(-18deg)`, opacity: 0 }, { transform: `scale(${sc * .9}) rotate(4deg)`, opacity: 1, offset: .6 },
       { transform: `scale(${sc})` }], { duration: 280, easing: "steps(4)", fill: "both" });
@@ -1791,7 +2053,7 @@ async function transcendentCutscene(card, tile, bril, fight) {
       ghost.animate(kf, { duration: 200, delay: j * 16 + 45, easing: "steps(4)", fill: "both" }).finished.then(() => ghost.remove());
     });
     await wait(230);
-    FX.shake(board, 9, 240);
+    FX.shake(board, 9, 240); SFX.impact(.8);
     const [s0] = waves[k][0], q0 = xy(s0, flip); FX.burst(br.left + q0.x + SQ / 2, br.top + q0.y + SQ / 2, 18, ["#111", "#fff"], .6);
     if (k === waves.length - 1) await impactFrame(60);
     await wait(420);
@@ -1817,6 +2079,7 @@ async function transcendentCutscene(card, tile, bril, fight) {
   await wait(270);
   await impactFrame(80);
   FX.shake(duel, 10, 400);
+  const rumbleS = SFX.rumble();
   const rumble = duel.animate([{ transform: "translate(0,0)" }, { transform: "translate(2px,-2px)" }, { transform: "translate(-2px,2px)" }], { duration: 90, iterations: Infinity, easing: "steps(3)" });
   await wait(1600);
   rumble.cancel();
@@ -1831,10 +2094,12 @@ async function transcendentCutscene(card, tile, bril, fight) {
       { duration: 260, easing: "steps(4)", fill: "both" }).finished;
   }));
   duel.remove();
+  rumbleS.stop(); SFX.music.stop(); SFX.impact(1.3);
   await impactFrame(150);
   FX.shake(board, 16, 550); FX.flash("#fff", .6, 260);
   await wait(350);
   // rainbow shockwave from the pawn, then hold still for a beat
+  SFX.shimmer(1.2);
   const pc = { x: br.left + pxy.x + SQ / 2, y: br.top + pxy.y + SQ / 2 };
   FX.shock(pc.x, pc.y, "#ff4d6d", 9, 700); FX.shock(pc.x, pc.y, "#2ad1a3", 11, 800, 120); FX.shock(pc.x, pc.y, "#e879f9", 13, 900, 240);
   FX.burst(pc.x, pc.y, 60, FX.RAINBOW, .9);
@@ -1904,13 +2169,31 @@ async function runSpin(card, rarity, onLand) {
   if (SETTINGS.effects && CUT_TIERS.includes(rarity)) document.body.classList.add("cine");
   const reel = spin.querySelector(".reel");
   const keys = Object.keys(RARITY), TILE = 104, LAND = 30;
-  const weights = SETTINGS.rarityChances;   // the reel's tiles follow the same chances
+  const weights = effectiveChances();   // the reel's tiles follow the same chances (including any Crowd Boost)
   const total = keys.reduce((s, k) => s + (weights[k] || 0), 0) || 1;
   const pickTile = () => { let r = Math.random() * total; for (const k of keys) { r -= (weights[k] || 0); if (r < 0) return k; } return "rare"; };
+  // Like-goal bonus reels look special (mostly big tiers, only a few Commons and Rares) and pick a random "bait" style,
+  // never the same style twice in a row. The tiles are only for show: the result is the normal, fair roll.
+  let bait = "none";
+  if (bonusReel && nearMiss) {
+    const roll = () => { const r = Math.random(); return r < .3 ? "none" : r < .8 ? "mix" : "jackpot"; };
+    bait = roll(); if (bait === lastBait) bait = roll();
+    lastBait = bait;
+  }
+  const FILL = bait === "jackpot" ? { common: .3, rare: .3, epic: 1, legendary: 5, mythic: 5, transcendent: .5 }   // so unlucky...
+                                  : { common: .7, rare: 1, epic: 3, legendary: 3, mythic: 2, transcendent: 1 };
+  const fillTotal = keys.reduce((s, k) => s + (FILL[k] || 0), 0);
+  const pickBonus = () => { let r = Math.random() * fillTotal; for (const k of keys) { r -= (FILL[k] || 0); if (r < 0) return k; } return "epic"; };
+  const BIG3 = ["legendary", "mythic", "transcendent"];
   let win = null;
+  const stopTicks = reelTicker(reel, TILE, bonusReel);
   for (let i = 0; i < LAND + 3; i++) {
+    const beside = i === LAND - 1 || i === LAND + 1;
     const k = i === LAND ? rarity
       : (rarity === "transcendent" && i === LAND - 1) ? "mythic"                       // the fake-stop tile
+      : (beside && bait === "jackpot") ? "transcendent"                                // boxed in by Transcendents
+      : (beside && bait === "mix") ? BIG3[Math.floor(Math.random() * 3)]               // a random big tier on each side
+      : bonusReel ? pickBonus()
       : (i === LAND + 1 && rarity !== "mythic" && Math.random() < .45) ? "mythic" : pickTile();
     const t = document.createElement("div"); t.className = "tile";
     t.style.setProperty("--c", RARITY[k].color); t.style.setProperty("--glow", hexGlow(RARITY[k].color, .55));
@@ -1921,14 +2204,17 @@ async function runSpin(card, rarity, onLand) {
     if (i === LAND) win = t;
   }
   const centre = -(LAND * TILE + 48 - BW / 2);
-  const endX = centre + (Math.random() - .5) * 60;            // stop somewhere on the winning tile
-  const over = endX - 10 - Math.random() * 14;                // run a little past...
+  // bait: creep to one edge of the winning tile, right next to the big neighbour (still clearly inside the winner)
+  const side = Math.random() < .5 ? -1 : 1;
+  const endX = bait !== "none" ? centre + side * 24 : centre + (Math.random() - .5) * 60;   // stop somewhere on the winning tile
+  const over = bait !== "none" ? endX - 6 : endX - 10 - Math.random() * 14;                 // run a little past...
   const big = SETTINGS.effects && ["legendary", "mythic", "transcendent"].includes(rarity);
   if (SETTINGS.effects && rarity === "transcendent") {
     // FAKE STOP on a Mythic, it glitches, the pawn breaks out and forces the reel onto Transcendent
     const fake = endX + TILE;
     await reel.animate([{ transform: "translateX(0)" }, { transform: `translateX(${fake}px)` }],
       { duration: 5600, easing: "cubic-bezier(.05,.7,.06,1)", fill: "forwards" }).finished;
+    stopTicks();
     if (SETTINGS.cutscene) await setStageScale(1);
     if (SETTINGS.cutscene) {
       const fight = await transcendentHijack(card, spin, reel, win, fake, over);
@@ -1939,10 +2225,15 @@ async function runSpin(card, rarity, onLand) {
     else { await wait(900); await reel.animate([{ transform: `translateX(${fake}px)` }, { transform: `translateX(${over}px)` }], { duration: 520, fill: "forwards" }).finished; }
   } else {
     await reel.animate([{ transform: "translateX(0)" }, { transform: `translateX(${over}px)` }],
-      { duration: big ? 4300 : (pace ? pace.spin : 3300), easing: big ? "cubic-bezier(.08,.75,.1,1)" : "cubic-bezier(.1,.7,.18,1)", fill: "forwards" }).finished;
+      { duration: bonusReel ? SETTINGS.likeGoalSpinSeconds * 1000 : big ? 4300 : (pace ? pace.spin : 3300),
+        easing: bonusReel ? "cubic-bezier(.05,.78,.03,1)" : big ? "cubic-bezier(.08,.75,.1,1)" : "cubic-bezier(.1,.7,.18,1)", fill: "forwards" }).finished;
+    if (bait !== "none") await wait(650);                // hangs on the edge... then drops back
   }
   await reel.animate([{ transform: `translateX(${over}px)` }, { transform: `translateX(${endX}px)` }],
     { duration: 380, easing: "ease-out", fill: "forwards" }).finished;   // ...and settle back
+  stopTicks();
+  if (bait !== "none" && !CUT_TIERS.includes(rarity)) SFX.aww();
+  else if (!CUT_TIERS.includes(rarity)) SFX.land(rarity);
   win.classList.add("win"); reel.classList.add("settled");
   if (SETTINGS.effects && SETTINGS.legendaryCutscene && rarity === "legendary" && currentBril) {
     await wait(200);
@@ -1977,6 +2268,9 @@ const bril_landPause = r => (r === "transcendent" ? 3400 : r === "mythic" ? 2600
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+let nearMiss = false;     // like-goal bonus round: the reel may stop right next to a big tier
+let bonusReel = false;    // like-goal bonus round: longer spin, reel full of big tiers
+let lastBait = null;
 // ---- rush mode: pace of the current alert ----
 const CUT_TIERS = ["legendary", "mythic", "transcendent"];
 let pace = null, currentCard = null, currentLevel = 0;
@@ -2009,11 +2303,7 @@ async function showNext() {
   if (user.recap) { await showRecapCard(); busy = false; showNext(); return; }
   const isBonus = !!user.bonus;
   if (user.milestone) forcedRarity = user.milestone;
-  if (isBonus) {                           // bonus rounds use the everyday tiers, no spin
-    const ks = ["common", "rare", "epic"], w = SETTINGS.rarityChances;
-    let r = Math.random() * (ks.reduce((s, k) => s + (w[k] || 0), 0) || 1);
-    forcedRarity = ks.find(k => (r -= (w[k] || 0)) < 0) || "rare";
-  }
+  // like-goal bonus rounds roll the normal odds, fair and square (a real Transcendent can come up)
   const bril = await pickBrilliancy();
   currentBril = bril;
   currentLevel = rushLevel();
@@ -2030,7 +2320,9 @@ async function showNext() {
       const l = card.querySelector(".landed"); if (l) l.firstChild && l.classList.add("rainbowText");
     }
   };
-  const doSpin = SETTINGS.spin && bril.rarity !== "classic" && !isBonus;
+  const doSpin = SETTINGS.spin && bril.rarity !== "classic";
+  nearMiss = isBonus && SETTINGS.likeGoalNearMiss && bril.rarity !== "transcendent";
+  bonusReel = isBonus;
   if (isBonus) card.classList.add("bonus");
   else {
     stats.spins++;
@@ -2054,10 +2346,13 @@ async function showNext() {
     round = startGuessRound(bril, card);
     const bar = card.querySelector(".timer i");
     bar.animate([{ width: "100%" }, { width: "0%" }], { duration: pace.guess * 1000, fill: "forwards" });
+    if (SETTINGS.sounds && SETTINGS.timerTicks)
+      [5, 4, 3, 2, 1].filter(s => s < pace.guess).forEach(s => setTimeout(() => (s % 2 ? SFX.tick() : SFX.tock()), (pace.guess - s) * 1000));
     await wait(pace.guess * 1000);
     guessing = null;
   } else await wait(600);
   card.classList.add("revealed");
+  if (round && round.correct.length) SFX.ding();
   const res = card.querySelector(".result");
   const ans = card.querySelector(".answerLine");
   if (round && round.correctLetter) {
@@ -2110,6 +2405,7 @@ async function showNext() {
   badge.style.top = Math.max(y - 8, 1) + "px";
   wrap.appendChild(badge);
   requestAnimationFrame(() => badge.classList.add("pop"));
+  SFX.sparkle();
   celebrateMove(bril.rarity, wrap.querySelector(`.sq[data-sq="${bril.to}"]`), card);
   if (SETTINGS.sparkles) sparkles(wrap, bril.to, flip);
 
@@ -2207,6 +2503,53 @@ function handleGift(name, key, coins) {
 
 // ---- like goal ----
 let onBonusQueued = null;   // the phone test page hooks this
+// ---- Crowd Boost: more people watching = better odds for everyone ----
+const CROWD_KEY = "brilliantMoveCrowd";
+const viewerSamples = [];                 // {t, v} from TikTok's viewer count
+let crowd = { level: 0, until: 0, avg: 0 };
+// time-weighted average: someone who stays 3 seconds counts for 3 seconds, someone who stays 2 minutes counts fully
+function crowdAverage(now) {
+  const from = now - (SETTINGS.crowdBoost.windowSeconds || 120) * 1000;
+  while (viewerSamples.length > 1 && viewerSamples[1].t <= from) viewerSamples.shift();
+  if (!viewerSamples.length) return 0;
+  let area = 0, span = 0;
+  viewerSamples.forEach((s, i) => {
+    const a = Math.max(s.t, from), b = i + 1 < viewerSamples.length ? viewerSamples[i + 1].t : now;
+    if (b > a) { area += s.v * (b - a); span += b - a; }
+  });
+  return span > 0 ? area / span : viewerSamples[viewerSamples.length - 1].v;
+}
+const crowdBoostText = lvl => Object.entries(lvl.boost || {}).map(([k, m]) => `${RARITY[k] ? RARITY[k].name : k} x${m}`).join(", ");
+function updateCrowd() {
+  const cb = SETTINGS.crowdBoost; if (!cb || !cb.enabled) return;
+  const now = Date.now(), L = cb.levels || [];
+  crowd.avg = crowdAverage(now);
+  const enoughData = viewerSamples.length && now - viewerSamples[0].t >= 60000;   // at least a minute of data before boosting
+  let want = 0; L.forEach((l, i) => { if (crowd.avg >= l.at) want = i + 1; });
+  if (!enoughData) want = Math.min(want, crowd.level);
+  if (want >= crowd.level && want > 0) {
+    if (want > crowd.level) { toast(`<b>${esc(cb.name)} ${want}!</b> ${crowdBoostText(L[want - 1])} odds while the room stays this busy`, 6500, "champ"); SFX.levelUp(); }
+    crowd.level = want; crowd.until = now + cb.holdMinutes * 60000;
+  } else if (want < crowd.level && now > crowd.until) {
+    crowd.level = want; crowd.until = want ? now + cb.holdMinutes * 60000 : 0;
+  }
+  try { localStorage.setItem(CROWD_KEY, JSON.stringify({ ...crowd, t: now })); } catch (e) {}
+  renderHud();
+}
+function handleViewers(v) { v = +v; if (!(v >= 0)) return; viewerSamples.push({ t: Date.now(), v }); updateCrowd(); }
+function crowdMult(k) {
+  const cb = SETTINGS.crowdBoost; if (!cb || !cb.enabled || !crowd.level) return 1;
+  return ((cb.levels[crowd.level - 1] || {}).boost || {})[k] || 1;
+}
+function effectiveChances() { const c = SETTINGS.rarityChances, out = {}; for (const k of Object.keys(c)) out[k] = (c[k] || 0) * crowdMult(k); return out; }
+function crowdHtml() {
+  const cb = SETTINGS.crowdBoost; if (!cb || !cb.enabled) return "";
+  const L = cb.levels || [], cur = L[crowd.level - 1], next = L[crowd.level];
+  const c = cur ? (cur.color || "#26c2a3") : "#a09d98";
+  return `<div class="lbl ms"><b style="color:${c}">${esc(cb.name)}${cur ? " " + crowd.level : ""}</b><span>${Math.round(crowd.avg)} watching</span></div>
+    ${cur ? `<div class="hint" style="color:${c}">${crowdBoostText(cur)} odds right now</div>` : ""}
+    ${next ? `<div class="hint">${next.at} watching = ${crowdBoostText(next)}. Share the live!</div>` : ""}`;
+}
 function renderHud(pop) {
   const el = document.getElementById("hud"); if (!el) return;
   const show = SETTINGS.likeGoal > 0 && (LIKES_ONLY || SETTINGS.likeBarOnOverlay);
@@ -2219,7 +2562,7 @@ function renderHud(pop) {
     <div class="hint">Full bar = bonus round, double points for everyone</div>${nextMs ? (() => {
       const pct = 100 * stats.likes / nextMs[0], c = RARITY[nextMs[1]].color;
       return `<div class="lbl ms"><b style="color:${c}">Guaranteed ${RARITY[nextMs[1]].name}</b><span>${stats.likes.toLocaleString("en-GB")} / ${nextMs[0].toLocaleString("en-GB")}</span></div>
-      <div class="bar"><i style="width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${c}, ${hexGlow(c, .55)})"></i></div>`; })() : ""}`;
+      <div class="bar"><i style="width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${c}, ${hexGlow(c, .55)})"></i></div>`; })() : ""}${crowdHtml()}`;
   if (pop) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
 }
 function handleLikes(n) {
@@ -2242,7 +2585,8 @@ function handleLikes(n) {
     if (queue.some(q => q.bonus)) continue;            // never stack bonus rounds: one waiting is enough
     addHighlight(2, `Like goal ${stats.goals} reached`);
     toast(`<b>Like goal reached!</b> Bonus round coming up: double points for everyone`, 5000, "champ");
-    queue.push({ bonus: true, name: "Like goal" });
+    SFX.levelUp();
+    queue.push({ bonus: true, name: "Chat (like goal " + stats.goals + ")" });
     if (onBonusQueued) onBonusQueued();
     showNext();
   }
@@ -2298,6 +2642,7 @@ async function showRecapCard() {
   stage.appendChild(card);
   await wait(30);
   card.classList.add("show");
+  SFX.fanfare();
   if (top) { const c = card.querySelector(".crown"), r = c.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, 60, ["#f0c14a", "#fff1bf", "#ff4d6d"], .9); }
   await wait(SETTINGS.recapSeconds * 1000);
   card.classList.remove("show"); card.classList.add("hide");
@@ -2390,7 +2735,7 @@ function addFollower(name, avatar, id) {
   setTimeout(updateQueueInfo, 0);
   const key = id || name;
   if (SETTINGS.onlyOncePerUser && key && seen.has(key)) return;
-  if (key) seen.add(key);
+  if (key) { seen.add(key); saveFollowed(); }
   stats.follows++; saveStats();
   queue.push({ name: name || "Someone", avatar });
   showNext();
@@ -2586,7 +2931,7 @@ function needMorePuzzles() {
 let forcedRarity = null;   // testing: number keys 1-6 force the next pull
 function rollRarity() {
   if (forcedRarity) { const f = forcedRarity; forcedRarity = null; return f; }
-  const c = SETTINGS.rarityChances, keys = Object.keys(RARITY);
+  const c = effectiveChances(), keys = Object.keys(RARITY);
   const total = keys.reduce((s, k) => s + (c[k] || 0), 0);
   if (!total) return "rare";
   let r = Math.random() * total;
@@ -2649,6 +2994,7 @@ function connect() {
       return;
     }
     if (type === "like") { handleLikes(d.likeCount || 1); return; }
+    if (type === "roomuser" || type === "viewercount") { if (d.viewerCount != null) handleViewers(d.viewerCount); return; }
     if (type === "member" || type === "join") { const mu = d.user || d; handleJoin(mu.nickname || mu.uniqueId, mu.userId || mu.uniqueId); return; }
     if (type === "streamend" || type === "stream_end") { requestRecap(); return; }
     if (type === "gift") {
@@ -2669,6 +3015,64 @@ function connect() {
 const LEADERBOARD_ONLY = location.search.includes("leaderboard");
 const LIKES_ONLY = location.search.includes("likes");
 const TRACKER_ONLY = location.search.includes("tracker");
+const REQUESTS_ONLY = location.search.includes("requests");
+
+// ================= SONG REQUESTS (?requests) =================
+// Viewers: !play song - artist, !revoke. You (hostUsername) or a mod: !next (marks the top request as now playing), !remove 2, !clear, !requests off/on
+const REQ_KEY = "brilliantMoveRequests";
+function startRequests() {
+  document.body.classList.add("requests");
+  const R = SETTINGS.songRequests;
+  let st = { now: null, queue: [] }, flash = "", flashTimer = null;
+  try { const s = JSON.parse(localStorage.getItem(REQ_KEY) || "null"); if (s && Date.now() - (s.t || 0) < 6 * 3600e3) st = s; } catch (e) {}
+  const save = () => { st.t = Date.now(); try { localStorage.setItem(REQ_KEY, JSON.stringify(st)); } catch (e) {} };
+  const say = msg => { flash = msg; clearTimeout(flashTimer); flashTimer = setTimeout(() => { flash = ""; render(); }, 5000); };
+  const isBoss = (u, d) => {
+    const host = String(SETTINGS.hostUsername || "").replace(/^@/, "").toLowerCase();
+    return (host && String(u.uniqueId || u.username || "").toLowerCase() === host) || d.isModerator === true || u.isModerator === true;
+  };
+  function onChat(d) {
+    const u = d.user || d, name = u.nickname || u.uniqueId || "Someone", id = u.userId || u.uniqueId || name;
+    const m = String(d.comment || d.text || "").trim().match(/^!(\w+)\s*(.*)$/); if (!m) return;
+    const cmd = m[1].toLowerCase(), arg = m[2].replace(/https?:\/\/\S+/gi, "").trim().slice(0, 70);
+    if (cmd === "play" || cmd === "sr") {
+      if (!R.enabled) say("Requests are closed right now");
+      else if (!arg) say(`${name}: type !play song - artist`);
+      else if (st.queue.length >= R.maxQueue) say("The queue is full, try again in a bit");
+      else if (st.queue.filter(q => q.id === id).length >= R.perUser) say(`${name}: you already have ${R.perUser} in the queue`);
+      else if (st.queue.some(q => q.song.toLowerCase() === arg.toLowerCase())) say("That one's already in the queue");
+      else { st.queue.push({ song: arg, by: name, id }); save(); say(`Added: ${arg}`); }
+    } else if (cmd === "revoke") {
+      const i = st.queue.map(q => q.id).lastIndexOf(id);
+      if (i >= 0) { const [r] = st.queue.splice(i, 1); save(); say(`Removed: ${r.song}`); }
+    } else if (isBoss(u, d)) {
+      if (cmd === "next" || cmd === "done") { st.now = st.queue.shift() || null; save(); }
+      else if (cmd === "remove") { const n = parseInt(arg, 10); if (n >= 1 && n <= st.queue.length) { st.queue.splice(n - 1, 1); save(); } }
+      else if (cmd === "clear") { st = { now: null, queue: [] }; save(); }
+      else if (cmd === "requests") { R.enabled = !/^off/i.test(arg); say(R.enabled ? "Song requests are open!" : "Song requests are closed"); }
+    }
+    render();
+  }
+  function render() {
+    const show = st.queue.slice(0, 5);
+    stage.innerHTML = `<div class="panel reqp"><h3>Song requests</h3>
+      <div class="how">${R.enabled ? "Type <b>!play song - artist</b> in chat" : "Requests are closed"}</div>
+      ${st.now ? `<div class="np"><span>Now playing</span><b>${esc(st.now.song)}</b><i>requested by ${esc(st.now.by)}</i></div>` : ""}
+      <h4>Up next</h4>
+      ${show.length ? show.map((q, i) => `<div class="row"><span>${i + 1}. ${esc(q.song)}</span><span>${esc(q.by)}</span></div>`).join("")
+                    : `<div class="more">No requests yet. Be the first!</div>`}
+      ${st.queue.length > 5 ? `<div class="more">+${st.queue.length - 5} more</div>` : ""}
+      ${flash ? `<div class="flash">${esc(flash)}</div>` : ""}</div>`;
+  }
+  (function conn() {
+    let ws; try { ws = new WebSocket(SETTINGS.websocketUrl); } catch (e) { setTimeout(conn, 3000); return; }
+    ws.onclose = () => setTimeout(conn, 3000);
+    ws.onmessage = msg => { let m; try { m = JSON.parse(msg.data); } catch (e) { return; }
+      const type = String(m.event || m.type || "").toLowerCase(); if (type === "chat" || type === "comment") onChat(m.data || m); };
+  })();
+  window.__reqChat = onChat;   // for testing
+  render();
+}
 
 // ================= PRIVATE TRACKER (?tracker) =================
 // Open the overlay address with ?tracker in Chrome on your computer (NOT in LIVE Studio).
@@ -2799,7 +3203,9 @@ function renderPanel() {
     wk.length ? `<h3>This week</h3><div class="lead">${wk.map(([k, s], i) => `<div class="row"><span>${i + 1}. ${esc(s.name)}</span><span>${s.pts} pts</span></div>`).join("")}</div>` : ""}${
     champ ? `<div class="champLine">Last stream's champion: ${esc(champ.name)} (${champ.pts} pts)</div>` : ""}</div>`;
 }
-if (TRACKER_ONLY) {
+if (REQUESTS_ONLY) {
+  startRequests();
+} else if (TRACKER_ONLY) {
   startTracker();
 } else if (LEADERBOARD_ONLY) {
   document.body.classList.add("board-only");
@@ -2809,7 +3215,11 @@ if (TRACKER_ONLY) {
 } else if (LIKES_ONLY) {
   // ?likes = only the like-goal bar, reading the progress the main overlay saves
   document.body.classList.add("likes-only");
-  const refresh = () => { stats = loadStats(); renderHud(); };
+  const refresh = () => {
+    stats = loadStats();
+    try { const c = JSON.parse(localStorage.getItem(CROWD_KEY) || "null"); crowd = c && Date.now() - c.t < 10 * 60000 ? c : { level: 0, avg: 0 }; } catch (e) {}
+    renderHud();
+  };
   refresh();
   window.addEventListener("storage", e => { if (e.key === STATS_KEY) refresh(); });
   setInterval(refresh, 1500);
@@ -2860,6 +3270,14 @@ if (location.search.includes("test")) {
 }
 // ?try=transcendent (or legendary, mythic, epic, rare, common), or a list: ?try=legendary,mythic,transcendent
 // Plays those pulls one after another, with fake chat guesses, so you can watch them inside LIVE Studio without going live.
+// ?viewers=25 (with ?try or ?test) fakes that many people watching, to preview the Crowd Boost
+const FAKE_VIEWERS = new URLSearchParams(location.search).get("viewers");
+if (TESTING && FAKE_VIEWERS !== null && !/leaderboard|likes|tracker|requests/.test(location.search)) {
+  viewerSamples.push({ t: Date.now() - 61000, v: +FAKE_VIEWERS });
+  handleViewers(+FAKE_VIEWERS);
+  setInterval(() => handleViewers(+FAKE_VIEWERS), 5000);
+}
+if (!/leaderboard|likes|tracker|requests/.test(location.search)) setInterval(updateCrowd, 10000);
 const TRY = (new URLSearchParams(location.search).get("try") || "").toLowerCase().split(",").map(s => s.trim()).filter(k => RARITY[k]);
 if (TRY.length && !LEADERBOARD_ONLY && !LIKES_ONLY && !TRACKER_ONLY) {
   let next = 0;
