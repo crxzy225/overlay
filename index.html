@@ -656,7 +656,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v47 (1 Dec, 17:55)";
+const OVERLAY_VERSION = "v48 (1 Dec, 18:20)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -3303,6 +3303,28 @@ if (TESTING && FAKE_VIEWERS !== null && !/leaderboard|likes|tracker|requests/.te
   setInterval(() => handleViewers(+FAKE_VIEWERS), 5000);
 }
 if (!/leaderboard|likes|tracker|requests/.test(location.search)) setInterval(updateCrowd, 10000);
+// ?try=joins fakes viewers joining (welcome messages); ?try=popups shows every kind of pop-up message in turn
+const TRY_WORDS = (new URLSearchParams(location.search).get("try") || "").toLowerCase().split(",").map(s => s.trim());
+if (!/leaderboard|likes|tracker|requests/.test(location.search)) {
+  const NAMES = ["KnightRider", "PawnStar", "CheckMateKate", "RookieMistake", "BishopBlitz", "QueenGambit", "CastleKing"];
+  let tj = 0;
+  const fakeJoin = () => { tj++; handleJoin(NAMES[tj % NAMES.length] + "_" + tj, "tryjoin" + tj); };
+  if (TRY_WORDS.includes("joins")) {
+    const wave = () => { const k = 1 + Math.floor(Math.random() * 4); for (let i = 0; i < k; i++) fakeJoin(); };
+    setTimeout(wave, 1500); setInterval(wave, 7000);
+  }
+  if (TRY_WORDS.includes("popups")) {
+    const demos = [
+      () => fakeJoin(),
+      () => { fakeJoin(); fakeJoin(); fakeJoin(); },
+      () => handleGift("GenerousViewer", "trygift" + Date.now(), 50),
+      () => toast(`<b>Like goal reached!</b> Bonus round coming up: double points for everyone`, 5000, "champ"),
+      () => toast(`<b>${esc(SETTINGS.crowdBoost.name)} 1!</b> ${crowdBoostText(SETTINGS.crowdBoost.levels[0])} odds while the room stays this busy`, 6500, "champ"),
+      () => toast(`Last stream's champion: <b>PawnStar</b> with 42 pts. Can anyone beat that?`, 9000, "champ"),
+    ];
+    let d = 0; setTimeout(() => { demos[d++ % demos.length](); setInterval(() => demos[d++ % demos.length](), 6000); }, 1500);
+  }
+}
 const TRY = (new URLSearchParams(location.search).get("try") || "").toLowerCase().split(",").map(s => s.trim()).filter(k => RARITY[k]);
 if (TRY.length && !LEADERBOARD_ONLY && !LIKES_ONLY && !TRACKER_ONLY) {
   let next = 0;
