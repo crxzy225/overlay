@@ -640,7 +640,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v36 (1 Dec, 12:30)";
+const OVERLAY_VERSION = "v38 (1 Dec, 13:00)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -663,6 +663,7 @@ const SETTINGS = {
   effects: true,           // big celebrations for rare pulls (flash, rays, confetti, shake); bigger for rarer tiers
   cutscene: true,          // full anime cutscene when someone pulls Transcendent
   legendaryCutscene: true, // "The Queen's Sacrifice" cutscene when someone pulls a Legendary
+  normalCardScale: 0.78,   // the card's everyday size over your board (1 = full). It grows to full size for Legendary, Mythic and Transcendent, then shrinks back
   mythicFakeGlitch: 0.25,  // share of real Mythics that fake a glitch first (only for show, odds never change)
   mythicCutscene: true,    // "back in time" sepia + VS split cutscene when someone pulls a Mythic
 
@@ -797,6 +798,24 @@ const BW = SQ * 8;
 document.documentElement.style.setProperty("--sq", SQ + "px");
 document.documentElement.style.setProperty("--bw", BW + "px");
 const stage = document.getElementById("stage");
+// ?top=8 pins the card near the top of the screen (8% down) instead of the middle, so TikTok's chat never covers the A-D options.
+// Cutscenes still use the whole screen.
+const CARD_TOP = parseFloat(new URLSearchParams(location.search).get("top"));
+if (!isNaN(CARD_TOP) && !/leaderboard|likes|tracker/.test(location.search)) {
+  stage.style.alignItems = "flex-start"; stage.style.boxSizing = "border-box";
+  stage.style.paddingTop = Math.max(0, Math.min(80, CARD_TOP)) + "vh";
+}
+// The card normally sits smaller over the board. For the big cutscenes it grows to full size, then shrinks back.
+const STAGE_SCALING = !/leaderboard|likes|tracker/.test(location.search) && SETTINGS.normalCardScale > 0 && SETTINGS.normalCardScale < 1;
+let stageScale = 1;
+function setStageScale(s, ms = 600) {
+  if (!STAGE_SCALING) return Promise.resolve();
+  const from = stageScale; stageScale = s;
+  if (from === s) return Promise.resolve();
+  return stage.animate([{ transform: `scale(${from})` }, { transform: `scale(${s})` }],
+    { duration: ms, easing: "cubic-bezier(.3,.7,.25,1)", fill: "forwards" }).finished;
+}
+if (STAGE_SCALING) setStageScale(SETTINGS.normalCardScale, 1);
 const statusEl = document.getElementById("status");
 const showStatus = SETTINGS.showStatusText || location.search.includes("status");
 statusEl.style.display = showStatus ? "block" : "none";
@@ -1444,12 +1463,13 @@ async function promoReveal(bril, wrap, flip, mover) {
   FX.shake(layer, 10, 400);
   p.animate([{ transform: "scale(3)" }, { transform: "scale(3.25)" }, { transform: "scale(3)" }], { duration: 500, iterations: 3, easing: "steps(3)" });
   await wait(1500);
-  const wr = wrap.getBoundingClientRect(), t = xy(bril.to, flip);
-  const tx = wr.left + t.x + SQ / 2 - innerWidth / 2, ty = wr.top + t.y + SQ / 2 - innerHeight / 2;
+  const sqR = wrap.querySelector(`.sq[data-sq="${bril.to}"]`).getBoundingClientRect();
+  const sqX = sqR.left + sqR.width / 2, sqY = sqR.top + sqR.height / 2;
+  const tx = sqX - innerWidth / 2, ty = sqY - innerHeight / 2;
   layer.querySelector(".dim").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" });
   layer.querySelector(".rays").animate([{ opacity: .5 }, { opacity: 0 }], { duration: 250, fill: "forwards" });
-  await p.animate([{ transform: "scale(3)" }, { transform: `translate(${tx}px, ${ty}px) scale(${SQ / S})` }], { duration: 380, easing: "steps(6)", fill: "forwards" }).finished;
-  FX.flash("#fff", .6, 250); FX.burst(wr.left + t.x + SQ / 2, wr.top + t.y + SQ / 2, 50, FX.RAINBOW, .8);
+  await p.animate([{ transform: "scale(3)" }, { transform: `translate(${tx}px, ${ty}px) scale(${sqR.width / S})` }], { duration: 380, easing: "steps(6)", fill: "forwards" }).finished;
+  FX.flash("#fff", .6, 250); FX.burst(sqX, sqY, 50, FX.RAINBOW, .8);
   layer.remove();
   document.body.classList.remove("cine");
 }
@@ -1909,6 +1929,7 @@ async function runSpin(card, rarity, onLand) {
     const fake = endX + TILE;
     await reel.animate([{ transform: "translateX(0)" }, { transform: `translateX(${fake}px)` }],
       { duration: 5600, easing: "cubic-bezier(.05,.7,.06,1)", fill: "forwards" }).finished;
+    if (SETTINGS.cutscene) await setStageScale(1);
     if (SETTINGS.cutscene) {
       const fight = await transcendentHijack(card, spin, reel, win, fake, over);
       await transcendentCutscene(card, win, currentBril, fight);
@@ -1925,12 +1946,14 @@ async function runSpin(card, rarity, onLand) {
   win.classList.add("win"); reel.classList.add("settled");
   if (SETTINGS.effects && SETTINGS.legendaryCutscene && rarity === "legendary" && currentBril) {
     await wait(200);
+    await setStageScale(1);
     await legendaryCutscene(card, currentBril);
     if (onLand) onLand();          // gold Legendary glow on the card
     return;                        // board already built: straight into the guessing round
   }
   if (SETTINGS.effects && SETTINGS.mythicCutscene && rarity === "mythic" && currentBril && currentBril.year) {
     await wait(250);
+    await setStageScale(1);
     if (Math.random() < (SETTINGS.mythicFakeGlitch || 0)) await mythicScare(card, win);
     await mythicCutscene(card, currentBril);
     if (onLand) onLand();          // red Mythic glow on the card
@@ -2023,6 +2046,7 @@ async function showNext() {
   chime();
   if (doSpin) { await runSpin(card, bril.rarity, revealRarity); card.classList.remove("spinning"); }
   document.body.classList.remove("cine");
+  setStageScale(SETTINGS.normalCardScale);     // cutscene over: shrink back (runs while the guessing starts)
 
   // ---- Guess the move ----
   let round = null;
