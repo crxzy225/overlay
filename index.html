@@ -656,7 +656,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v49 (1 Dec, 18:25)";
+const OVERLAY_VERSION = "v50 (1 Dec, 20:15)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -743,7 +743,7 @@ const SETTINGS = {
   hostUsername: "ovglz",          // your TikTok @handle without the @, e.g. "chesswizard" (needed for !recap and the song request commands)
 
   // Song requests (shown with ?requests as its own Link source). Viewers type !play song - artist; you add them to Apple Music yourself.
-  songRequests: { enabled: true, perUser: 2, maxQueue: 10 },
+  songRequests: { enabled: true, perUser: 2, maxQueue: 10, autoNowPlaying: true },   // autoNowPlaying needs Start-NowPlaying.bat running on your PC
   recapSeconds: 20,
 
   // Crowd Boost: when more people are watching than usual, the odds go up for everyone.
@@ -3065,7 +3065,7 @@ function startRequests() {
     const show = st.queue.slice(0, 5);
     stage.innerHTML = `<div class="panel reqp"><h3>Song requests</h3>
       <div class="how">${R.enabled ? "Type <b>!play song - artist</b> in chat" : "Requests are closed"}</div>
-      ${st.now ? `<div class="np"><span>Now playing</span><b>${esc(st.now.song)}</b><i>requested by ${esc(st.now.by)}</i></div>` : ""}
+      ${st.now ? `<div class="np"><span>Now playing</span><b>${esc(st.now.song)}</b>${st.now.by ? `<i>requested by ${esc(st.now.by)}</i>` : ""}</div>` : ""}
       <h4>Up next</h4>
       ${show.length ? show.map((q, i) => `<div class="row"><span>${i + 1}. ${esc(q.song)}</span><span>${esc(q.by)}</span></div>`).join("")
                     : `<div class="more">No requests yet. Be the first!</div>`}
@@ -3078,7 +3078,31 @@ function startRequests() {
     ws.onmessage = msg => { let m; try { m = JSON.parse(msg.data); } catch (e) { return; }
       const type = String(m.event || m.type || "").toLowerCase(); if (type === "chat" || type === "comment") onChat(m.data || m); };
   })();
+  // ---- automatic "Now playing": the Start-NowPlaying.bat helper tells us what Apple Music is playing ----
+  const norm = s => String(s || "").toLowerCase().replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\b(feat|ft)\b.*$/, " ")
+    .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const isMatch = (request, title) => {
+    const r = norm(request), t = norm(title); if (!t) return false;
+    if (r.includes(t)) return true;
+    const words = t.split(" ").filter(w => w.length > 2);
+    return words.length > 0 && words.filter(w => r.split(" ").includes(w)).length / words.length >= .7;
+  };
+  let lastSong = "";
+  function onNowPlaying(np) {
+    if (!np || !np.title || np.status !== "Playing") return;
+    const key = np.title + "|" + np.artist; if (key === lastSong) return; lastSong = key;
+    const label = np.title + (np.artist ? " - " + np.artist : "");
+    const i = st.queue.findIndex(q => isMatch(q.song, np.title));
+    if (i >= 0) { const [q] = st.queue.splice(i, 1); st.now = { song: label, by: q.by }; }
+    else st.now = { song: label, by: st.now && st.now.song === label ? st.now.by : null };
+    save(); render();
+  }
+  if (R.autoNowPlaying) {
+    const poll = () => fetch("http://localhost:21290/", { cache: "no-store" }).then(r => r.json()).then(onNowPlaying).catch(() => {});
+    poll(); setInterval(poll, 3000);
+  }
   window.__reqChat = onChat;   // for testing
+  window.__nowPlaying = onNowPlaying;
   render();
 }
 
