@@ -365,6 +365,13 @@
   .trk input { width: 80px; background: #33302c; border: 1px solid #45413c; color: var(--text); border-radius: 4px; padding: 4px 6px; font: inherit; }
   .trk button { background: #33302c; border: 1px solid #45413c; color: var(--text); border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
   .trk .up { color: #3fb950; } .trk .down { color: #e5484d; }
+  /* cutscene titles shrink to fit narrow screens */
+  body #royal .ltitle { font-size: min(40px, 5.8vw); }
+  body #royal .lsub { font-size: min(19px, 4.2vw); }
+  body #cutscene .ctitle { font-size: min(44px, 8.8vw); }
+  body #cutscene .csub { font-size: min(16px, 3.9vw); }
+  body #history .year { font-size: min(96px, 22vw); }
+  body #history .band .t { font-size: min(15px, 3.6vw); }
   /* ===== Transcendent hijack + anime rebuild ===== */
   .duelGlow { position: absolute; border-radius: 50%; pointer-events: none; z-index: 2; opacity: 0; animation: dGlow 1.4s ease-in-out infinite alternate; }
   .swHero .duelGlow { z-index: -1; }
@@ -633,7 +640,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v35 (1 Dec, 12:10)";
+const OVERLAY_VERSION = "v36 (1 Dec, 12:30)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
