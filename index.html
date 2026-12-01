@@ -22,14 +22,14 @@
 -->
 <style>
   /* Colours are set from SETTINGS in the script below. */
-  :root { --accent: #26c2a3; --light: #f0d9b5; --dark: #b58863;
+  :root { --sq: 44px; --bw: 352px; --accent: #26c2a3; --light: #f0d9b5; --dark: #b58863;
           --card: #262421; --text: #e8e6e3; --muted: #a09d98; }
   html, body { margin: 0; padding: 0; background: transparent; overflow: hidden;
     font-family: "Noto Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
   #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
 
   .card {
-    width: 384px; padding: 14px 16px 14px; border-radius: 8px;
+    width: calc(var(--bw) + 32px); padding: 14px 16px 14px; border-radius: 8px;
     background: var(--card); color: var(--text); text-align: left;
     border-top: 4px solid var(--rarity, var(--accent));
     box-shadow: 0 10px 30px rgba(0,0,0,.45);
@@ -46,9 +46,9 @@
   .who span { color: var(--accent); }
   .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
 
-  .boardWrap { position: relative; width: 352px; height: 352px; margin: 0 auto; border-radius: 3px; overflow: hidden; }
-  .board { display: grid; grid-template-columns: repeat(8, 44px); grid-template-rows: repeat(8, 44px); }
-  .sq { width: 44px; height: 44px; position: relative; }
+  .boardWrap { position: relative; width: var(--bw); height: var(--bw); margin: 0 auto; border-radius: 3px; overflow: hidden; }
+  .board { display: grid; grid-template-columns: repeat(8, var(--sq)); grid-template-rows: repeat(8, var(--sq)); }
+  .sq { width: var(--sq); height: var(--sq); position: relative; }
   .light { background: var(--light); } .dark { background: var(--dark); }
   .sq.from { box-shadow: inset 0 0 0 100px rgba(155,199,0,.41); }
   /* the brilliant square: fills with the accent colour, with a quick flash */
@@ -60,7 +60,7 @@
   .light .coord { color: var(--dark); } .dark .coord { color: var(--light); }
 
   /* Pieces: real Lichess piece images when they load, text symbols as a backup */
-  .cg-wrap piece.pc { position: absolute; width: 44px; height: 44px; pointer-events: none;
+  .cg-wrap piece.pc { position: absolute; width: var(--sq); height: var(--sq); pointer-events: none;
     background-size: cover; transition: transform .6s cubic-bezier(.5,0,.2,1); }
   .cg-wrap piece.pc.glyph { display: flex; align-items: center; justify-content: center;
     font-size: 36px; line-height: 1; background-image: none !important;
@@ -98,11 +98,44 @@
   .answerLine { font-size: 14px; color: var(--muted); margin-top: 6px; }
   .boost { display: inline-block; font-size: 10px; font-weight: 800; color: #1b1b1b; background: #ffd166;
     border-radius: 3px; padding: 0 4px; margin-left: 5px; vertical-align: 1px; }
-  #toasts { position: fixed; left: 8px; right: 8px; top: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  #toasts { position: fixed; left: 8px; right: 8px; top: var(--toastTop, 10px); display: flex; flex-direction: column; align-items: center; gap: 6px;
     z-index: 70; pointer-events: none; }
   .toast { background: rgba(38,36,33,.95); color: var(--text); border-left: 4px solid #ffd166; border-radius: 6px;
     padding: 8px 12px; font-size: 14px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.45); max-width: 420px; }
   .toast b { color: #ffd166; }
+  .toast.welcome { border-left-color: var(--accent); } .toast.welcome b { color: var(--accent); }
+  .toast.champ { border-left-color: #f0a500; }
+  /* like goal bar */
+  #hud { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); width: min(300px, 86vw); z-index: 65; display: none;
+    background: rgba(38,36,33,.94); border-radius: 8px; padding: 7px 10px 8px; color: var(--text); box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  #hud.on { display: block; }
+  #hud .lbl { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; }
+  #hud .lbl b { color: #ff5d8f; }
+  #hud .bar { height: 8px; border-radius: 4px; background: #3a3733; margin-top: 5px; overflow: hidden; }
+  #hud .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff5d8f, #ffa3c0); transition: width .5s ease; }
+  #hud .hint { font-size: 10.5px; color: var(--muted); margin-top: 4px; }
+  #hud .lbl.ms { margin-top: 9px; padding-top: 7px; border-top: 1px solid #3a3733; }
+  #hud.pop { animation: hudPop .6s ease; }
+  @keyframes hudPop { 30% { transform: translateX(-50%) scale(1.08); box-shadow: 0 0 0 3px #ff5d8f, 0 6px 18px rgba(0,0,0,.4); } }
+  body.likes-only #hud { top: 8px; }
+  /* bonus round + recap cards */
+  .card.bonus { border-top-color: #ff5d8f; }
+  .card.bonus .who span { color: #ff5d8f; }
+  .card .who span.msl { color: #ff5d8f; }
+  .card.recap { text-align: center; }
+  .recap h2 { margin: 2px 0 2px; font-size: 22px; } .recap .when { font-size: 12px; color: var(--muted); }
+  .recap .crown { width: 96px; height: 70px; margin: 12px auto 2px; display: block; filter: drop-shadow(0 4px 10px rgba(240,165,0,.45)); }
+  .recap .champ { font-size: 13px; color: var(--muted); }
+  .recap .champName { font-size: 26px; font-weight: 800; color: #f0c14a; margin-top: 2px; word-break: break-word; }
+  .recap .champPts { font-size: 14px; color: var(--text); }
+  .recap .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 14px 0 4px; }
+  .recap .grid div { background: #33302c; border-radius: 6px; padding: 8px 4px; }
+  .recap .grid b { display: block; font-size: 20px; } .recap .grid span { font-size: 11px; color: var(--muted); }
+  .recap .best { font-size: 13px; margin-top: 6px; }
+  .recap h4 { margin: 14px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); text-align: left; }
+  .recap .row { display: flex; justify-content: space-between; font-size: 14px; padding: 2px 0; text-align: left; }
+  .recap .row span:last-child { color: var(--muted); flex: none; margin-left: 10px; }
+  .panel h3 + .lead { margin-bottom: 10px; } .panel .champLine { font-size: 13px; color: #f0c14a; margin-top: 6px; }
   .answerLine b { color: var(--accent); }
   .timer { position: relative; height: 8px; border-radius: 4px; background: #3a3733; margin-top: 8px; overflow: hidden; }
   .timer i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--accent); }
@@ -128,7 +161,7 @@
   .spin.done { opacity: 0; pointer-events: none; }
   .card.spinning .guessRow { visibility: hidden; }
   .spin .title { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
-  .reelWin { position: relative; width: 352px; height: 118px; }
+  .reelWin { position: relative; width: var(--bw); height: 118px; }
   .reelClip, .marker { z-index: 2; } .marker { z-index: 3; }
   .marker { position: absolute; left: 50%; width: 0; height: 0; margin-left: -8px; z-index: 3;
     border-left: 8px solid transparent; border-right: 8px solid transparent; }
@@ -153,6 +186,48 @@
   @keyframes slam { 0% { opacity: 0; transform: scale(3.2); filter: blur(8px); } 60% { opacity: 1; filter: none; } 100% { transform: scale(1); } }
   #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
   #flash { position: fixed; inset: 0; pointer-events: none; z-index: 61; opacity: 0; background: #fff; }
+
+  /* ===== queue / rush info on the card ===== */
+  .qinfo { margin-left: auto; text-align: right; font-size: 11px; color: var(--muted); line-height: 1.5; flex: none; }
+  .qinfo .rushTag { display: inline-block; background: #e8642a; color: #fff; font-weight: 800; letter-spacing: .1em;
+    padding: 1px 7px; border-radius: 3px; font-size: 11px; }
+
+  /* ===== Legendary "Queen's Sacrifice" cutscene ===== */
+  #royal { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; display: none;
+    font-family: Georgia, "Times New Roman", serif; }
+  #royal.on { display: block; }
+  #royal .dim { position: absolute; inset: 0; background: rgba(8,5,2,.82); opacity: 0; }
+  #royal .beam { position: absolute; inset: 0; opacity: 0;
+    background: radial-gradient(ellipse 32% 58% at 50% 0%, rgba(255,214,120,.42), rgba(255,200,90,.12) 55%, transparent 75%); }
+  #royal .mote { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #ffd98a; box-shadow: 0 0 6px #ffcf66;
+    opacity: 0; animation: moteDrift linear infinite; }
+  @keyframes moteDrift { 0% { opacity: 0; transform: translate(0,0); } 20% { opacity: .9; } 100% { opacity: 0; transform: translate(14px, 70px); } }
+  #royal .curtain { position: absolute; top: 0; bottom: 0; width: 24%; z-index: 6;
+    background: repeating-linear-gradient(90deg, #5e0b12 0 14px, #8e1620 14px 24px, #6d0e16 24px 34px, #a01c27 34px 40px, #5e0b12 40px 52px);
+    box-shadow: inset 0 -40px 60px rgba(0,0,0,.55); }
+  #royal .curtain::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 16px;
+    background: repeating-linear-gradient(90deg, #d4a537 0 6px, #8a6414 6px 9px); }
+  #royal .curtain.l { left: 0; transform: translateX(-100%); } #royal .curtain.r { right: 0; transform: translateX(100%); }
+  #royal .qhost { position: absolute; left: 50%; top: 40%; width: 200px; height: 200px; margin: -100px 0 0 -100px; z-index: 4; opacity: 0; }
+  #royal .qhost piece.pc { position: absolute; inset: 0; width: 100%; height: 100%; transition: none;
+    filter: drop-shadow(0 0 18px rgba(255,205,100,.75)) drop-shadow(0 10px 20px rgba(0,0,0,.6)); }
+  #royal .qhost piece.pc.glyph { font-size: 175px; }
+  #royal .shine { position: absolute; inset: -10%; z-index: 2; mix-blend-mode: screen; transform: translateX(-160%) skewX(-18deg);
+    background: linear-gradient(90deg, transparent 35%, rgba(255,248,220,.85) 50%, transparent 65%); }
+  #royal .cracks { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; overflow: visible;
+    filter: drop-shadow(0 0 4px #ffd166) drop-shadow(0 0 10px #ffb703); }
+  #royal .cracks polyline { fill: none; stroke: #fff2c2; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #royal .ltitle { position: absolute; left: 0; right: 0; top: calc(40% + 112px); text-align: center; z-index: 5; opacity: 0;
+    font-size: 40px; font-weight: 700; letter-spacing: .22em;
+    background: linear-gradient(180deg, #fff1bf 0%, #f0c14a 45%, #a8781c 100%); -webkit-background-clip: text; background-clip: text;
+    color: transparent; filter: drop-shadow(0 2px 0 #3a2706) drop-shadow(0 0 14px rgba(255,190,70,.45)); }
+  #royal .lsub { position: absolute; left: 0; right: 0; top: calc(40% + 166px); text-align: center; z-index: 5; opacity: 0;
+    font-size: 19px; font-style: italic; color: #f3dfaa; }
+  #royal .shard { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; z-index: 7; transform: rotate(45deg);
+    background: linear-gradient(135deg, #fff3c4, #e8b53c 55%, #9b6c12); box-shadow: 0 0 8px #ffcf66, 0 0 2px #fff; }
+  #royal .rbd { position: absolute; z-index: 5; box-shadow: 0 0 0 5px #b8892a, 0 0 30px rgba(255,190,70,.35); }
+  @media (max-width: 480px) { #royal .ltitle { font-size: 30px; } #royal .qhost { width: 160px; height: 160px; margin: -80px 0 0 -80px; }
+    #royal .qhost piece.pc.glyph { font-size: 140px; } #royal .ltitle { top: calc(40% + 92px); } #royal .lsub { top: calc(40% + 136px); } }
 
   /* ===== Mythic "history" cutscene ===== */
   #history { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; display: none;
@@ -185,6 +260,13 @@
   #history .band .t { display: inline-block; background: #f1e3c4; color: #2a1c0d; padding: 8px 18px; border: 3px double #2a1c0d;
     font-size: 15px; letter-spacing: .18em; text-transform: uppercase; font-weight: 700; }
   #history .band .n { display: block; margin-top: 8px; font-size: 22px; font-style: italic; color: #f1e3c4; text-shadow: 0 2px 8px #000; }
+  @media (max-width: 480px) {
+    #history .half { padding: 0 14px; }
+    #history .half .k { width: 92px; height: 92px; }
+    #history .half .k piece.pc.glyph { font-size: 80px; }
+    #history .half .nm { font-size: 19px; max-width: 34vw; }
+    #history .vs { width: 72px; height: 72px; margin: -36px 0 0 -36px; font-size: 30px; }
+  }
   #history .scratch { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,245,220,.5); z-index: 4; }
 
   /* ===== Transcendent cutscene ===== */
@@ -192,7 +274,7 @@
   #cutscene.on { display: block; }
   #cutscene canvas.lines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; }
   #impact { position: fixed; inset: 0; background: #000; opacity: 0; z-index: -1; pointer-events: none; }
-  #cutscene .white { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 8; }
+  #cutscene .whiteout { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 8; }
   #cutscene .slash { position: absolute; height: 7px; background: #000; z-index: 6; transform-origin: 0 50%;
     box-shadow: 0 0 0 2px #fff, 0 0 14px #fff, 0 0 34px rgba(255,255,255,.9); border-radius: 4px; }
   #cutscene .frag { position: fixed; margin: 0 !important; z-index: 4; }
@@ -209,6 +291,7 @@
   #cutscene .hero { position: absolute; left: 50%; top: 46%; width: 230px; height: 230px; margin: -115px 0 0 -115px; z-index: 10; transform: scale(0); }
   #cutscene .hero piece.pc { position: absolute; inset: 0; width: 100%; height: 100%; transition: none; }
   #cutscene .hero piece.pc.glyph { font-size: 200px; }
+  #cutscene .hero.noHalo::after { opacity: 0; transition: opacity .3s; }
   #cutscene .hero::after { content: ""; position: absolute; inset: -40px; border-radius: 50%; z-index: -1;
     background: radial-gradient(circle, rgba(255,255,255,1) 30%, rgba(255,255,255,0) 70%); }
   #cutscene .ctitle { position: absolute; left: 0; right: 0; top: calc(46% + 135px); text-align: center; z-index: 11;
@@ -260,6 +343,94 @@
   .sparkle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
     pointer-events: none; z-index: 7; }
 
+  /* ===== private tracker page (?tracker) ===== */
+  body.tracker { background: #1b1a18; overflow: auto; color: var(--text); }
+  body.tracker #stage { position: static; display: block; padding: 18px; max-width: 980px; margin: 0 auto; }
+  .trk h1 { font-size: 22px; margin: 0 0 2px; } .trk .muted { color: var(--muted); font-size: 13px; }
+  .trk .live { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 800; margin-left: 8px; vertical-align: 3px; }
+  .trk .live.on { background: #e5484d; color: #fff; } .trk .live.off { background: #3a3733; color: var(--muted); }
+  .trk .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 14px 0 22px; }
+  .trk .tiles div { background: var(--card); border-radius: 8px; padding: 10px 12px; }
+  .trk .tiles b { display: block; font-size: 24px; } .trk .tiles span { font-size: 12px; color: var(--muted); }
+  .trk h2 { font-size: 15px; margin: 18px 0 8px; }
+  .trk table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--card); border-radius: 8px; overflow: hidden; }
+  .trk th, .trk td { padding: 7px 9px; text-align: right; border-bottom: 1px solid #33302c; white-space: nowrap; }
+  .trk th:first-child, .trk td:first-child { text-align: left; }
+  .trk th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  .trk tr.avg td { font-weight: 700; color: var(--accent); }
+  .trk .wrapT { overflow-x: auto; }
+  .trk .base { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--card); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  .trk input { width: 80px; background: #33302c; border: 1px solid #45413c; color: var(--text); border-radius: 4px; padding: 4px 6px; font: inherit; }
+  .trk button { background: #33302c; border: 1px solid #45413c; color: var(--text); border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .trk .up { color: #3fb950; } .trk .down { color: #e5484d; }
+  /* ===== Transcendent hijack + anime rebuild ===== */
+  .duelGlow { position: absolute; border-radius: 50%; pointer-events: none; z-index: 2; opacity: 0; animation: dGlow 1.4s ease-in-out infinite alternate; }
+  .swHero .duelGlow { z-index: -1; }
+  .duelGlow.pawnGlow { background: radial-gradient(circle, rgba(255,255,255,.8) 0%, rgba(232,121,249,.6) 24%, rgba(61,139,253,.28) 48%, transparent 68%); }
+  .duelGlow.kingGlow { background: radial-gradient(circle, rgba(255,215,215,.6) 0%, rgba(229,72,77,.55) 26%, rgba(120,10,20,.28) 50%, transparent 68%); }
+  @keyframes dGlow { from { transform: scale(.9); } to { transform: scale(1.14); } }
+  .swHero .sword.l, .swHero .sword { left: -30%; }
+  .duelDark { position: absolute; inset: -80%; background: rgba(0,0,0,.95); z-index: 0; }
+  .duelBeam { position: absolute; z-index: 1; opacity: 0; pointer-events: none;
+    background: linear-gradient(to bottom, rgba(255,244,214,0) 0%, rgba(255,244,214,.10) 55%, rgba(255,244,214,.32) 100%);
+    clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); }
+  .duelBeam::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: -6px; height: 16px; border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(255,244,214,.55), transparent 70%); }
+  .swHero { position: absolute; z-index: 3; }
+  .swHero piece.pc { position: absolute; }
+  .swHero .sword { position: absolute; width: 16px; height: 64px; left: 72%; top: -22%; transform-origin: 50% 94%;
+    filter: drop-shadow(0 0 2px #fff); z-index: 2; }
+  .tleak { position: absolute; inset: 0; z-index: 1; mix-blend-mode: screen; pointer-events: none;
+    background: radial-gradient(circle at 50% 45%, rgba(255,255,255,.9), rgba(232,121,249,.55) 30%, rgba(61,139,253,.3) 55%, transparent 75%);
+    animation: leak .5s ease-in-out infinite alternate; }
+  @keyframes leak { from { opacity: .45; filter: hue-rotate(0deg); } to { opacity: 1; filter: hue-rotate(180deg); } }
+  .kcut { position: absolute; width: 220px; height: 4px; border-radius: 2px; background: #fff; z-index: 4; transform-origin: 50% 50%;
+    box-shadow: 0 0 6px #fff, 0 0 16px #e879f9, 0 0 30px #fff; }
+  body.cine #toasts, body.cine #hud { visibility: hidden; }
+  #tpre { position: fixed; inset: 0; z-index: 78; pointer-events: none; overflow: hidden; }
+  #tpre piece.pc, #cutscene .mp piece.pc, .prLayer piece.pc { position: absolute; transition: none; }
+  .tile.glitch { animation: tGlitch .11s steps(2) infinite; }
+  .tile.glitch::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.16) 0 2px, transparent 2px 5px); }
+  @keyframes tGlitch {
+    0% { transform: translate(-3px,1px) scale(1.06); filter: drop-shadow(3px 0 0 rgba(255,0,80,.95)) drop-shadow(-3px 0 0 rgba(0,240,255,.95)); clip-path: inset(0 0 38% 0); }
+    50% { transform: translate(4px,-2px) scale(1.06); filter: drop-shadow(-4px 0 0 rgba(255,0,80,.95)) drop-shadow(4px 0 0 rgba(0,240,255,.95)); clip-path: inset(26% 0 0 0); }
+    100% { transform: translate(-1px,2px) scale(1.06); clip-path: inset(0); } }
+  .card.glitch1 { animation: cGl1 .14s steps(2) infinite !important; }
+  .card.glitch2 { animation: cGl2 .12s steps(3) infinite !important; }
+  @keyframes cGl1 { 0% { transform: translate(-2px,0); } 50% { transform: translate(2px,1px); } 100% { transform: translate(0,-1px); } }
+  @keyframes cGl2 { 0% { transform: translate(-7px,2px) skewX(2deg); filter: hue-rotate(50deg) contrast(1.4); }
+    33% { transform: translate(6px,-3px); filter: none; } 66% { transform: translate(-3px,5px) skewX(-3deg); filter: invert(.2) hue-rotate(-70deg); }
+    100% { transform: translate(5px,0); } }
+  .kbub { position: absolute; transform: translate(-50%, -100%); background: #fff; color: #111; font: 900 22px/1.1 "Segoe UI", Arial, sans-serif;
+    padding: 4px 12px; border-radius: 16px; border: 3px solid #111; white-space: nowrap; z-index: 3; }
+  .kbub::after { content: ""; position: absolute; left: 50%; bottom: -12px; margin-left: -7px; border: 7px solid transparent; border-top-color: #111; }
+  .tcrack { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #e879f9); }
+  .tcrack polyline { fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+  .bigPawn { filter: drop-shadow(0 0 8px #fff) drop-shadow(0 0 20px #e879f9); animation: pawnHue 1.2s linear infinite; z-index: 2; }
+  @keyframes pawnHue { to { filter: drop-shadow(0 0 8px #fff) drop-shadow(0 0 20px #e879f9) hue-rotate(360deg); } }
+  .lever { position: absolute; width: 46px; height: 150px; z-index: 1; }
+  .lever .base { position: absolute; left: 6px; bottom: 0; width: 34px; height: 36px; border-radius: 7px;
+    background: linear-gradient(#5d5953, #2a2825); box-shadow: 0 4px 10px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,255,255,.15); }
+  .lever .rod { position: absolute; left: 19px; bottom: 26px; width: 8px; height: 108px; border-radius: 4px;
+    background: linear-gradient(90deg, #8a8a8a, #f2f2f2, #7a7a7a); transform-origin: 50% 100%; }
+  .lever .knob { position: absolute; left: -12px; top: -28px; width: 32px; height: 32px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffc2cf, #e5484d 55%, #6d0d1c); box-shadow: 0 0 14px rgba(255,80,110,.8); }
+  #cutscene .glass { position: absolute; inset: 0; z-index: 9; }
+  #cutscene .gshard { position: absolute; inset: 0; background: #000; }
+  #cutscene .gcr { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 9px #fff); }
+  #cutscene .gcr polyline { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; }
+  #cutscene .ink { position: absolute; left: 0; top: 0; overflow: visible; z-index: 2; }
+  #cutscene .ink polyline { fill: none; stroke: #111; stroke-linecap: round; stroke-linejoin: round; }
+  #cutscene .mp { position: absolute; inset: 0; z-index: 14; }
+  #cutscene .mp > div { position: absolute; inset: 0; overflow: hidden; }
+  .prLayer { position: fixed; inset: 0; z-index: 85; pointer-events: none; }
+  .prLayer .dim { position: absolute; inset: 0; background: rgba(0,0,0,.72); }
+  .prLayer piece.pc { z-index: 3; }
+  .prLayer .rays { position: absolute; left: 50%; top: 50%; width: 1600px; height: 1600px; margin: -800px 0 0 -800px; opacity: .5; z-index: 1;
+    background: repeating-conic-gradient(#ff4d6d 0deg 5deg, transparent 5deg 15deg, #ffb703 15deg 20deg, transparent 20deg 30deg,
+      #2ad1a3 30deg 35deg, transparent 35deg 45deg, #3d8bfd 45deg 50deg, transparent 50deg 60deg, #e879f9 60deg 65deg, transparent 65deg 75deg);
+    animation: raysSpin 5s linear infinite; -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 60%); mask-image: radial-gradient(circle, #000 10%, transparent 60%); }
   #status { position: fixed; left: 8px; top: 8px; right: 8px; font-size: 18px; font-weight: 700;
     line-height: 1.5; color: #fff; background: rgba(0,0,0,.8); padding: 10px 12px; border-radius: 6px;
     z-index: 99; white-space: pre-line; }
@@ -273,7 +444,9 @@
 <div id="cutscene"></div>
 <div id="impact"></div>
 <div id="toasts"></div>
+<div id="hud"></div>
 <div id="history"></div>
+<div id="royal"></div>
 <div id="status"></div>
 
 <script>
@@ -458,7 +631,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v16 (30 Nov, 22:35)";
+const OVERLAY_VERSION = "v33 (1 Dec, 02:30)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -466,6 +639,12 @@ window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: 
 const SETTINGS = {
   websocketUrl: "ws://localhost:21213/",  // TikFinity desktop app event server
   showSeconds: 8,          // how long the alert stays after the move is shown
+  // Rush mode: when people are queuing, Common/Rare/Epic alerts speed up. Legendary and above always play in full.
+  rushMode: true,
+  busyAt: 3,               // this many waiting = BUSY: faster spin, shorter guess
+  rushAt: 6,               // this many waiting = RUSH: fastest
+  busyGuessSeconds: 10,
+  rushGuessSeconds: 6,
   guessSeconds: 20,        // "Guess the move": seconds chat gets to guess (0 = no guessing, play the move straight away)
   multipleChoice: true,    // show 4 options (A-D): chat just types a letter. Typed moves like "Qb8" still count
   playSound: true,         // short chime when the alert appears
@@ -474,6 +653,8 @@ const SETTINGS = {
   sparkles: false,         // little burst of dots when the move lands (small, for every tier)
   effects: true,           // big celebrations for rare pulls (flash, rays, confetti, shake); bigger for rarer tiers
   cutscene: true,          // full anime cutscene when someone pulls Transcendent
+  legendaryCutscene: true, // "The Queen's Sacrifice" cutscene when someone pulls a Legendary
+  mythicFakeGlitch: 0.25,  // share of real Mythics that fake a glitch first (only for show, odds never change)
   mythicCutscene: true,    // "back in time" sepia + VS split cutscene when someone pulls a Mythic
 
   // Look: change any colour here (hex codes, e.g. from a colour picker)
@@ -511,6 +692,19 @@ const SETTINGS = {
   // Leaderboard for "Guess the move"
   firstGuessPoints: 3,     // points for the first correct guess
   correctGuessPoints: 1,   // points for every other correct guess
+
+  // Like goal: a bar fills up with likes. When it's full, everyone gets a bonus round worth double points.
+  likeGoal: 1000,            // likes per goal (0 = off)
+  likeBarOnOverlay: false,
+  // Like milestones: reaching these totals in one stream gives chat a guaranteed pull (with the full cutscene)
+  likeMilestones: { 10000: "legendary", 100000: "mythic" },   // false = show the bar as its own Link source (add ?likes to the address) so it never covers the card
+
+  // Welcome new viewers with a small message when they join
+  welcomeViewers: true,
+
+  // End-of-stream recap: type !recap in your own chat (from your own account) to show it
+  hostUsername: "",          // your TikTok @handle without the @, e.g. "chesswizard"
+  recapSeconds: 20,
 
   // Gift boost: gifters earn DOUBLE points on correct guesses for a number of rounds. More coins = more rounds. Never more than 2x.
   giftBoost: true,
@@ -585,7 +779,11 @@ function setPiece(el, p) {
   el.className = "pc " + PIECE_NAME[p.toLowerCase()] + " " + color + (useImages ? "" : " glyph");
   el.textContent = useImages ? "" : GLYPH[p.toLowerCase()] + "\uFE0E";
 }
-const SQ = 44;
+// board square size: 44px normally, smaller on narrow screens (phones) so the card fits
+const SQ = Math.max(30, Math.min(44, Math.floor((window.innerWidth - 72) / 8)));
+const BW = SQ * 8;
+document.documentElement.style.setProperty("--sq", SQ + "px");
+document.documentElement.style.setProperty("--bw", BW + "px");
 const stage = document.getElementById("stage");
 const statusEl = document.getElementById("status");
 const showStatus = SETTINGS.showStatusText || location.search.includes("status");
@@ -638,7 +836,7 @@ function rarityOdds(k) {
 function buildCard(user, bril) {
   bril._mc = SETTINGS.multipleChoice && SETTINGS.guessSeconds > 0 ? buildChoices(bril) : null;
   const rar = rarityInfo(bril.rarity);
-  const spinHtml = SETTINGS.spin && bril.rarity !== "classic" ? `<div class="spin"><div class="title">Pulling a brilliant move…</div>
+  const spinHtml = SETTINGS.spin && bril.rarity !== "classic" && !user.bonus ? `<div class="spin"><div class="title">Pulling a brilliant move…</div>
       <div class="reelWin"><div class="rays"></div><div class="reelClip"><div class="reel"></div></div><div class="marker top"></div><div class="marker bot"></div></div><div class="landed">${rar.name}<small>${RARITY_BLURB[bril.rarity] || ""}</small>${
         SETTINGS.showOdds ? `<span class="pull">${/%$/.test(rarityOdds(bril.rarity)) ? rarityOdds(bril.rarity) + " chance" : "a " + rarityOdds(bril.rarity) + " pull!"}</span>` : ""}</div>${
         SETTINGS.showOdds ? `<div class="odds">${Object.keys(RARITY).map(k =>
@@ -653,10 +851,11 @@ function buildCard(user, bril) {
     : `<div class="avatar"></div>`;
   card.innerHTML = `
     <div class="top">${avatar}
-      <div><div class="who">${esc(user.name)} ${line}</div>
-      <div class="sub">Thanks for the follow!</div></div>
+      <div><div class="who">${user.bonus ? "<span>Like goal reached!</span>" : user.milestone ? `<span>${user.at.toLocaleString("en-GB")} likes!</span>` : esc(user.name) + " " + line}</div>
+      <div class="sub">${user.bonus ? "Bonus round: double points for everyone" : user.milestone ? `Chat unlocked a guaranteed ${RARITY[user.milestone].name}` : "Thanks for the follow!"}</div></div>
+      <div class="qinfo"></div>
     </div>
-    <div class="boardWrap cg-wrap"><div class="board"></div><svg class="arrows" width="352" height="352"></svg>${spinHtml}</div>
+    <div class="boardWrap cg-wrap"><div class="board"></div><svg class="arrows" width="${BW}" height="${BW}"></svg>${spinHtml}</div>
     <div class="guessRow">
       <b>Find the brilliant move!</b><span class="rarityTag">${rar.name}</span>
       ${bril._mc ? `<div class="hint">${bril.flip ? "Black" : "White"} to move. <b style="font-size:14px">Type A, B, C or D in chat!</b></div>
@@ -839,6 +1038,130 @@ const FX = (() => {
 })();
 const centreOf = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 
+// ================= LEGENDARY "THE QUEEN'S SACRIFICE" CUTSCENE =================
+async function legendaryCutscene(card, bril) {
+  const L = document.getElementById("royal");
+  const qChar = bril.flip ? "q" : "Q";
+  L.innerHTML = `<div class="dim"></div><div class="beam"></div><div class="dust"></div>
+    <div class="curtain l"></div><div class="curtain r"></div>
+    <div class="qhost cg-wrap"><piece></piece><div class="shine"></div>
+      <svg class="cracks" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <polyline points="50,14 46,34 55,48 44,64 52,84"/><polyline points="46,34 30,42 22,58"/>
+        <polyline points="55,48 72,54 79,70"/><polyline points="44,64 33,76 30,90"/><polyline points="52,84 63,92"/></svg></div>
+    <div class="ltitle">LEGENDARY</div><div class="lsub">The Queen's Sacrifice</div>`;
+  L.classList.add("on");
+  const dust = L.querySelector(".dust");
+  for (let i = 0; i < 40; i++) {
+    const m = document.createElement("span"); m.className = "mote";
+    Object.assign(m.style, { left: (25 + Math.random() * 50) + "%", top: (Math.random() * 80) + "%",
+      animationDuration: (2.5 + Math.random() * 3) + "s", animationDelay: (Math.random() * 2) + "s" });
+    dust.appendChild(m);
+  }
+  const queen = L.querySelector(".qhost"), qp = queen.querySelector("piece");
+  setPiece(qp, qChar);
+  const cl = L.querySelector(".curtain.l"), cr = L.querySelector(".curtain.r");
+  const lines = [...L.querySelectorAll(".cracks polyline")];
+  lines.forEach(pl => { const len = pl.getTotalLength(); pl.style.strokeDasharray = len; pl.style.strokeDashoffset = len; });
+
+  // 1. LIGHTS DOWN: dark, a gold spotlight from above, drifting gold dust, velvet curtains close in
+  L.querySelector(".dim").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "forwards" });
+  L.querySelector(".beam").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 200, fill: "forwards" });
+  cl.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(0)" }], { duration: 650, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+  cr.animate([{ transform: "translateX(100%)" }, { transform: "translateX(0)" }], { duration: 650, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+  await wait(550);
+
+  // 2. THE CORONATION: the queen rises slowly into the light, a shine sweeps her crown
+  queen.animate([{ opacity: 0, transform: "translateY(140px) scale(.7)" }, { opacity: 1, transform: "translateY(0) scale(1)" }],
+    { duration: 1400, easing: "cubic-bezier(.15,.75,.25,1)", fill: "forwards" });
+  await wait(750);
+  L.querySelector(".ltitle").animate([{ opacity: 0, letterSpacing: ".6em" }, { opacity: 1, letterSpacing: ".22em" }], { duration: 700, fill: "forwards" });
+  await wait(250);
+  L.querySelector(".shine").animate([{ transform: "translateX(-160%) skewX(-18deg)" }, { transform: "translateX(160%) skewX(-18deg)" }],
+    { duration: 750, easing: "ease-in-out", fill: "forwards" });
+  L.querySelector(".lsub").animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 500, fill: "forwards" });
+  await wait(1100);
+
+  // 3. THE SACRIFICE: stillness, golden cracks spread, she shatters into shards that hang in the air
+  await wait(300);
+  lines.forEach((pl, i) => pl.animate([{ strokeDashoffset: pl.style.strokeDashoffset }, { strokeDashoffset: 0 }],
+    { duration: 380, delay: i * 70, easing: "ease-in", fill: "forwards" }));
+  FX.shake(queen, 3, 600);
+  await wait(720);
+  const qr = queen.getBoundingClientRect();
+  const pos = ChessLite.fromFen(bril.fen + " w - - 0 1").board;
+  const entries = Object.entries(pos).sort(() => Math.random() - .5);
+  const shards = [];
+  for (let i = 0; i < entries.length + 14; i++) {
+    const s = document.createElement("div"); s.className = "shard";
+    const x = qr.left + qr.width * (.25 + Math.random() * .5), y = qr.top + qr.height * (.1 + Math.random() * .8);
+    s.style.left = x + "px"; s.style.top = y + "px"; L.appendChild(s);
+    shards.push({ s, x, y });
+  }
+  FX.flash("#ffd166", .35, 380);
+  queen.style.opacity = 0; queen.getAnimations().forEach(a => a.cancel()); queen.style.opacity = 0;
+  shards.forEach(({ s, x, y }) => {
+    const a = Math.random() * Math.PI * 2, d = 10 + Math.random() * 30;
+    s.animate([{ transform: "rotate(45deg) scale(.4)" }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) rotate(${45 + Math.random() * 90}deg) scale(1)` }],
+      { duration: 450, easing: "cubic-bezier(.1,.9,.3,1)", fill: "forwards" });
+    s.dataset.dx = Math.cos(a) * d; s.dataset.dy = Math.sin(a) * d;
+  });
+  L.querySelector(".ltitle").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
+  L.querySelector(".lsub").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
+  await wait(650);
+
+  // 4. THE BOARD IS MADE FROM HER: squares laid like gold leaf, every shard flies to a square and becomes a piece
+  const spin = card.querySelector(".spin"); if (spin) { spin.style.transition = "none"; spin.classList.add("done"); }
+  const br = card.querySelector(".boardWrap").getBoundingClientRect();
+  const flip = !!bril.flip;
+  const bd = document.createElement("div"); bd.className = "rbd cg-wrap";
+  Object.assign(bd.style, { left: br.left + "px", top: br.top + "px", width: BW + "px", height: BW + "px" });
+  L.appendChild(bd);
+  for (let f = 0; f < 8; f++) for (let r = 0; r < 8; r++) {
+    const name = "abcdefgh"[f] + (r + 1), { x, y } = xy(name, flip);
+    const sq = document.createElement("div");
+    const col = (f + r) % 2 ? "var(--light)" : "var(--dark)";
+    Object.assign(sq.style, { position: "absolute", left: x + "px", top: y + "px", width: SQ + "px", height: SQ + "px", background: col, opacity: 0 });
+    bd.appendChild(sq);
+    const diag = flip ? (f + (7 - r)) : ((7 - r) + f);
+    sq.animate([{ opacity: 0, background: "#f3cf6a" }, { opacity: 1, background: "#f3cf6a", offset: .45 }, { opacity: 1, background: col }],
+      { duration: 520, delay: diag * 38, fill: "forwards" });
+  }
+  cl.animate([{ transform: "translateX(0)" }, { transform: "translateX(-100%)" }], { duration: 700, easing: "cubic-bezier(.6,0,.4,1)", fill: "forwards" });
+  cr.animate([{ transform: "translateX(0)" }, { transform: "translateX(100%)" }], { duration: 700, easing: "cubic-bezier(.6,0,.4,1)", fill: "forwards" });
+  await wait(350);
+  const flights = entries.map(([sq, p], i) => {
+    const { s } = shards[i];
+    const { x, y } = xy(sq, flip);
+    const tx = br.left + x + SQ / 2, ty = br.top + y + SQ / 2;
+    const sx = parseFloat(s.style.left) + (+s.dataset.dx), sy = parseFloat(s.style.top) + (+s.dataset.dy);
+    s.getAnimations().forEach(a => a.cancel());
+    s.style.left = sx + "px"; s.style.top = sy + "px";
+    return s.animate([{ transform: "rotate(45deg) scale(1)", opacity: 1 }, { transform: `translate(${tx - sx}px, ${ty - sy}px) rotate(225deg) scale(.6)`, opacity: 1 }],
+      { duration: 420, delay: i * 45, easing: "cubic-bezier(.5,0,.6,1)", fill: "forwards" }).finished.then(() => {
+        s.remove();
+        const el = document.createElement("piece");
+        Object.assign(el.style, { position: "absolute", left: x + "px", top: y + "px", width: SQ + "px", height: SQ + "px", zIndex: 3 });
+        setPiece(el, p); el.style.transition = "none"; bd.appendChild(el);
+        el.animate([{ transform: "scale(1.4)", filter: "brightness(2.2)" }, { transform: "scale(1)", filter: "none" }], { duration: 260, easing: "ease-out" });
+        FX.burst(tx, ty, 6, ["#ffd166", "#fff2c2"], .35);
+      });
+  });
+  // leftover shards drift up and fade like embers
+  shards.slice(entries.length).forEach(({ s }) => s.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-60px) rotate(180deg) scale(.3)" }],
+    { duration: 900, delay: 200 + Math.random() * 400, fill: "forwards" }));
+  await Promise.all(flights);
+  await wait(450);
+
+  // 5. THE LIGHT COMES UP, straight into the guess
+  card.style.visibility = "";
+  L.querySelector(".beam").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: "forwards" });
+  L.querySelector(".dim").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: "forwards" });
+  await wait(450);
+  await L.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" }).finished;
+  L.classList.remove("on"); L.innerHTML = ""; L.getAnimations().forEach(a => a.cancel());
+  if (spin) spin.style.transition = "";
+}
+
 // ================= MYTHIC "BACK IN TIME" CUTSCENE =================
 let currentBril = null;
 async function mythicCutscene(card, bril) {
@@ -911,26 +1234,228 @@ async function mythicCutscene(card, bril) {
   L.querySelector(".band").animate([{ opacity: 0, transform: "translateY(20px)" }, { opacity: 1, transform: "none" }], { duration: 400, fill: "forwards" });
   await wait(2200);
 
-  // 4. FILM SNAP back to colour
-  const outOpts = { duration: 380, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" };
+  // 4. PANELS PART to reveal an empty sepia board space
+  const outOpts = { duration: 420, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" };
   halfL.animate([{ transform: "translateX(0)" }, { transform: "translateX(-115%)" }], outOpts);
   halfR.animate([{ transform: "translateX(0)" }, { transform: "translateX(115%)" }], outOpts);
   L.querySelector(".vs").animate([{ opacity: 1 }, { opacity: 0, transform: "scale(.3)" }], { duration: 250, fill: "forwards" });
   L.querySelector(".band").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "forwards" });
-  await wait(300);
-  FX.flash("#ff4d6d", .55, 500);
+  const spin = card.querySelector(".spin"); if (spin) { spin.style.transition = "none"; spin.classList.add("done"); }
+  const br = card.querySelector(".boardWrap").getBoundingClientRect();
+  const flip = !!bril.flip;
+  const board = document.createElement("div"); board.className = "cg-wrap";
+  Object.assign(board.style, { position: "fixed", left: br.left + "px", top: br.top + "px", width: BW + "px", height: BW + "px",
+    zIndex: 2, filter: "sepia(1) contrast(1.1) brightness(.9)", boxShadow: "0 0 0 6px rgba(20,12,4,.6)" });
+  L.appendChild(board);
+  await wait(380);
+
+  // 5. THE BOARD LAYS ITSELF DOWN, rank by rank, like flickering projector film
+  const ranks = flip ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0];
+  for (const r of ranks) {
+    for (let f = 0; f < 8; f++) {
+      const name = "abcdefgh"[f] + (r + 1), { x, y } = xy(name, flip);
+      const sq = document.createElement("div");
+      Object.assign(sq.style, { position: "absolute", left: x + "px", top: y + "px", width: SQ + "px", height: SQ + "px",
+        background: (f + r) % 2 ? "var(--light)" : "var(--dark)" });
+      board.appendChild(sq);
+      sq.animate([{ opacity: 0 }, { opacity: .5 }, { opacity: .2 }, { opacity: 1 }], { duration: 160, easing: "steps(4)" });
+    }
+    await wait(75);
+  }
+  await wait(150);
+
+  // 6. PIECES POP IN like stop-motion: jerky, frame by frame, in random order (no hint about the answer)
+  const pos = ChessLite.fromFen(bril.fen + " w - - 0 1").board;
+  const order = Object.entries(pos).sort(() => Math.random() - .5);
+  const place = (sq, p) => {
+    const { x, y } = xy(sq, flip);
+    const el = document.createElement("piece");
+    Object.assign(el.style, { position: "absolute", left: x + "px", top: y + "px", width: SQ + "px", height: SQ + "px", zIndex: 3 });
+    setPiece(el, p); el.style.transition = "none";
+    board.appendChild(el);
+    el.animate([{ transform: "scale(1.35) translate(2px,-3px)", opacity: .4 }, { transform: "scale(.92) translate(-1px,1px)", opacity: 1 },
+      { transform: "scale(1.06)", opacity: .8 }, { transform: "scale(1)", opacity: 1 }], { duration: 180, easing: "steps(4)" });
+    return el;
+  };
+  for (const [sq, p] of order) { place(sq, p); await wait(55); }
+  await wait(250);
+  // projector flicker across the finished board
+  board.animate([{ opacity: 1 }, { opacity: .55 }, { opacity: 1 }, { opacity: .75 }, { opacity: 1 }], { duration: 420, easing: "steps(5)" });
+  FX.shake(board, 4, 250);
+  await wait(800);
+
+  // 7. FILM SNAP: colour floods back, straight into the guessing round
+  FX.flash("#ff4d6d", .5, 500);
   card.style.filter = "";
-  await L.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" }).finished;
+  board.style.filter = "none";
+  await L.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" }).finished;
+  if (spin) spin.style.transition = "";
   live = false; flicker.cancel();
   L.classList.remove("on"); L.innerHTML = ""; L.getAnimations().forEach(a => a.cancel());
   setTimeout(() => { card.style.transition = ""; }, 700);
 }
 
+// ===== helpers for the big cutscenes =====
+function bigPiece(ch, size, parent) {
+  const el = document.createElement("piece"); setPiece(el, ch);
+  Object.assign(el.style, { width: size + "px", height: size + "px", transition: "none" });
+  if (el.classList.contains("glyph")) el.style.fontSize = Math.round(size * .85) + "px";
+  if (parent) parent.appendChild(el);
+  return el;
+}
+function kingBubble(layer, tileEl) {
+  const bub = document.createElement("div"); bub.className = "kbub"; bub.style.opacity = 0; layer.appendChild(bub);
+  return {
+    el: bub,
+    say(t) {
+      const r = tileEl.getBoundingClientRect();
+      bub.style.left = (r.left + r.width / 2) + "px"; bub.style.top = (r.top - 4) + "px"; bub.style.opacity = 1;
+      bub.textContent = t;
+      bub.animate([{ transform: "translate(-50%,-100%) scale(.3)" }, { transform: "translate(-50%,-100%) scale(1.25)" }, { transform: "translate(-50%,-100%) scale(1)" }],
+        { duration: 220, easing: "steps(3)" });
+    },
+    hide() { bub.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: "forwards" }); },
+  };
+}
+const GLITCH_CH = "ABCDEFGHJKLMNPQRSTUVWXYZ#%&@$!?/";
+const scramble = s => [...s].map(c => Math.random() < .55 ? GLITCH_CH[Math.floor(Math.random() * GLITCH_CH.length)] : c).join("");
+
+// A real Mythic sometimes pretends to glitch... then the king is relieved. Cosmetic only, the odds never change.
+async function mythicScare(card, tile) {
+  const layer = document.createElement("div"); layer.id = "tpre"; layer.className = "cg-wrap"; document.body.appendChild(layer);
+  const lbl = tile.querySelector(".lbl"), orig = lbl.textContent, bub = kingBubble(layer, tile);
+  tile.classList.add("glitch"); card.classList.add("glitch1");
+  const iv = setInterval(() => lbl.textContent = scramble(orig), 70);
+  await wait(500); bub.say("?");
+  await wait(800); bub.say("?!"); card.classList.replace("glitch1", "glitch2");
+  await wait(700);
+  clearInterval(iv); lbl.textContent = orig; tile.classList.remove("glitch"); card.classList.remove("glitch2");
+  await wait(250); bub.say("…");
+  await wait(1100); bub.hide();
+  await wait(250); layer.remove();
+}
+
+// Transcendent: the reel fakes a Mythic, it glitches, the pawn breaks out, grabs a lever and forces the reel onto Transcendent
+async function transcendentHijack(card, spin, reel, win, fake, over) {
+  const kingTile = win.previousElementSibling;
+  const layer = document.createElement("div"); layer.id = "tpre"; layer.className = "cg-wrap"; document.body.appendChild(layer);
+  const landed = spin.querySelector(".landed"), savedLanded = landed.innerHTML;
+  const rc = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r }; };
+
+  // 1. it "lands" on Mythic
+  kingTile.classList.add("win"); reel.classList.add("settled");
+  landed.textContent = RARITY.mythic.name; landed.style.color = RARITY.mythic.color;
+  landed.classList.add("show", "slam");
+  const k0 = rc(kingTile); FX.burst(k0.x, k0.y, 40, [RARITY.mythic.color, "#fff"], .8);
+  await wait(1700);
+
+  // 2. ...why has it glitched
+  const lbl = kingTile.querySelector(".lbl"), origL = lbl.textContent, bub = kingBubble(layer, kingTile);
+  kingTile.classList.add("glitch");
+  const iv = setInterval(() => { lbl.textContent = scramble(origL); landed.textContent = scramble(RARITY.mythic.name); }, 70);
+  await wait(700); bub.say("…");
+  await wait(1100); card.classList.add("glitch1"); bub.say("?");
+  await wait(1000);
+
+  // 3. the tile past the marker cracks, rainbow light leaks out, and something starts PULLING the reel
+  win.insertAdjacentHTML("beforeend", `<svg class="tcrack" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <polyline points="52,0 44,28 60,50 38,76 50,100"/><polyline points="44,28 12,38"/><polyline points="60,50 92,58"/><polyline points="38,76 14,92"/></svg><div class="tleak"></div>`);
+  win.querySelector(".tcrack").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "steps(3)" });
+  FX.shake(card, 6, 300);
+  await wait(700);
+  const tug = async (dist, label) => {
+    const w0 = rc(win); FX.burst(w0.x, w0.y, 16 + dist, FX.RAINBOW, .5 + dist / 60);
+    await reel.animate([{ transform: `translateX(${fake}px)` }, { transform: `translateX(${fake - dist}px)` }],
+      { duration: 280, easing: "cubic-bezier(.6,0,.9,.6)", fill: "forwards" }).finished;
+    FX.shake(card, 4 + dist / 5, 260);
+    if (label) bub.say(label);
+    await wait(140);
+    await reel.animate([{ transform: `translateX(${fake - dist}px)` }, { transform: `translateX(${fake + 5}px)`, offset: .7 }, { transform: `translateX(${fake}px)` }],
+      { duration: 260, easing: "ease-out", fill: "forwards" }).finished;
+  };
+  await tug(14, "?!");
+  await wait(500);
+  card.classList.replace("glitch1", "glitch2");
+  await tug(28, "!!");
+  await wait(420);
+  await tug(44, null);
+  await wait(200);
+
+  // 4. the tile bursts open: the pawn hops out, draws its sword and faces the king
+  const w0 = rc(win), wp = win.querySelector("piece"), wpr = wp.getBoundingClientRect();
+  const PS = wpr.width;
+  const hero = document.createElement("div"); hero.className = "swHero";
+  Object.assign(hero.style, { left: wpr.left + "px", top: wpr.top + "px", width: PS + "px", height: PS + "px" });
+  const pawn = bigPiece("P", PS, hero); pawn.classList.add("bigPawn"); pawn.style.left = "0"; pawn.style.top = "0";
+  hero.insertAdjacentHTML("beforeend", `<svg class="sword" viewBox="0 0 20 80"><defs><linearGradient id="sb" x1="0" x2="1">
+    <stop offset="0" stop-color="#9aa3ad"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#7d8690"/></linearGradient></defs>
+    <polygon points="10,0 14,9 13,56 7,56 6,9" fill="url(#sb)" stroke="#3b4148" stroke-width=".8"/><line x1="10" y1="6" x2="10" y2="54" stroke="#c9d1da" stroke-width=".8"/>
+    <rect x="1" y="55" width="18" height="4.5" rx="2" fill="#f0c14a" stroke="#6b4a0c" stroke-width=".8"/>
+    <rect x="8" y="59" width="4" height="15" fill="#5a3418"/><circle cx="10" cy="76.5" r="3.2" fill="#f0c14a" stroke="#6b4a0c" stroke-width=".8"/></svg>`);
+  const sword = hero.querySelector(".sword");
+  sword.style.transform = "rotate(30deg)";
+  layer.appendChild(hero);
+  wp.style.visibility = "hidden";
+  win.querySelector(".tleak").remove();
+  FX.flash("#fff", .6, 220); FX.burst(w0.x, w0.y, 80, FX.RAINBOW, 1.1); FX.shock(w0.x, w0.y, "#e879f9", 7, 500);
+  await hero.animate([{ transform: "none" }, { transform: "translateY(-46px)", offset: .45 }, { transform: "none" }],
+    { duration: 460, easing: "cubic-bezier(.3,.7,.4,1)" }).finished;
+  FX.shake(card, 5, 200);
+  sword.animate([{ transform: "rotate(30deg)" }, { transform: "rotate(-62deg)" }], { duration: 280, easing: "cubic-bezier(.2,1.4,.4,1)", fill: "forwards" });
+  await wait(300);
+  sword.animate([{ filter: "drop-shadow(0 0 2px #fff)" }, { filter: "drop-shadow(0 0 12px #fff) drop-shadow(0 0 22px #e879f9)" }, { filter: "drop-shadow(0 0 2px #fff)" }], { duration: 420 });
+  await wait(450);
+  return {
+    hero, sword, layer, bub, kingTile, wpr,
+    cleanup() {
+      clearInterval(iv); lbl.textContent = origL; kingTile.classList.remove("glitch", "win");
+      landed.classList.remove("show", "slam"); landed.innerHTML = savedLanded; landed.style.color = "";
+      card.classList.remove("glitch1", "glitch2");
+    },
+  };
+}
+
+// The answer reveal: the piece the pawn becomes bursts out huge, then lands on its square
+async function promoReveal(bril, wrap, flip, mover) {
+  document.body.classList.add("cine");
+  const ch = mover.classList.contains("white") ? bril.promo.toUpperCase() : bril.promo;
+  const layer = document.createElement("div"); layer.className = "prLayer cg-wrap";
+  layer.innerHTML = `<div class="dim"></div><div class="rays"></div>`; document.body.appendChild(layer);
+  const S = 96, p = bigPiece(ch, S, layer);
+  p.style.left = (innerWidth / 2 - S / 2) + "px"; p.style.top = (innerHeight / 2 - S / 2) + "px";
+  p.style.filter = "drop-shadow(0 0 12px #fff) drop-shadow(0 0 30px #e879f9)";
+  layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: "forwards" });
+  layer.style.filter = "invert(1) contrast(2)"; setTimeout(() => layer.style.filter = "", 110);
+  await p.animate([{ transform: "scale(0) rotate(-40deg)" }, { transform: "scale(3.4) rotate(8deg)", offset: .7 }, { transform: "scale(3) rotate(0)" }],
+    { duration: 360, easing: "steps(5)", fill: "forwards" }).finished;
+  FX.burst(innerWidth / 2, innerHeight / 2, 150, FX.RAINBOW, 1.5); FX.shock(innerWidth / 2, innerHeight / 2, "#e879f9", 14, 800);
+  FX.shake(layer, 10, 400);
+  p.animate([{ transform: "scale(3)" }, { transform: "scale(3.25)" }, { transform: "scale(3)" }], { duration: 500, iterations: 3, easing: "steps(3)" });
+  await wait(1500);
+  const wr = wrap.getBoundingClientRect(), t = xy(bril.to, flip);
+  const tx = wr.left + t.x + SQ / 2 - innerWidth / 2, ty = wr.top + t.y + SQ / 2 - innerHeight / 2;
+  layer.querySelector(".dim").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: "forwards" });
+  layer.querySelector(".rays").animate([{ opacity: .5 }, { opacity: 0 }], { duration: 250, fill: "forwards" });
+  await p.animate([{ transform: "scale(3)" }, { transform: `translate(${tx}px, ${ty}px) scale(${SQ / S})` }], { duration: 380, easing: "steps(6)", fill: "forwards" }).finished;
+  FX.flash("#fff", .6, 250); FX.burst(wr.left + t.x + SQ / 2, wr.top + t.y + SQ / 2, 50, FX.RAINBOW, .8);
+  layer.remove();
+  document.body.classList.remove("cine");
+}
+
+// ---- hall of fame: everyone who ever pulled a Transcendent live ----
+const HOF_KEY = "brilliantMoveHallOfFame";
+function loadHof() { try { return JSON.parse(localStorage.getItem(HOF_KEY) || "[]"); } catch (e) { return []; } }
+function addHallOfFame(name) {
+  const h = loadHof(); h.push({ name, date: today() });
+  try { localStorage.setItem(HOF_KEY, JSON.stringify(h)); } catch (e) {}
+  setTimeout(() => toast(`<b>${esc(name)}</b> is Transcendent #${h.length}. Saved in the hall of fame forever`, 9000, "champ"), 1500);
+}
+
 // ================= TRANSCENDENT CUTSCENE =================
-async function transcendentCutscene(card, tile) {
+async function transcendentCutscene(card, tile, bril, fight) {
   const L = document.getElementById("cutscene");
   const impact = document.getElementById("impact");
-  L.innerHTML = `<canvas class="lines"></canvas><div class="white"></div>
+  L.innerHTML = `<canvas class="lines"></canvas><div class="whiteout"></div>
     <div class="crays"></div><div class="bands"></div>
     <div class="hero cg-wrap"><piece></piece></div><div class="ctitle rainbowText">TRANSCENDENT</div><div class="csub">UNDERPROMOTION</div>`;
   L.classList.add("on");
@@ -956,81 +1481,171 @@ async function transcendentCutscene(card, tile) {
     requestAnimationFrame(drawLines);
   };
 
-  // 1. ZOOM into the tile with speed lines
-  const ox = t.x - cr.left, oy = t.y - cr.top;
-  card.style.transformOrigin = `${ox}px ${oy}px`;
-  lines = { cx: t.x, cy: t.y, color: "rgba(255,255,255,.75)", inner: 150 }; drawLines();
-  const zoom = card.animate([{ transform: "scale(1)" }, { transform: "scale(2.3)" }],
-    { duration: 650, easing: "cubic-bezier(.6,0,.9,.5)", fill: "forwards" });
-  await zoom.finished;
+  // 1-5. THE DUEL: lights out, two spotlights, the dash, slashes fill the screen, the king explodes
+  let zoom;
+  {
+    const { hero: fh, sword: fsw, layer: fl, bub: fb, kingTile, wpr } = fight;
+    const kp = kingTile.querySelector("piece"), kpr = kp.getBoundingClientRect();
+    const kc = { x: kpr.left + kpr.width / 2, y: kpr.top + kpr.height / 2 }, pcx = wpr.left + wpr.width / 2;
+    fight.cleanup();
+    // lights out
+    const dark = document.createElement("div"); dark.className = "duelDark"; fl.prepend(dark);
+    const kingC = bigPiece("K", kpr.width, fl); Object.assign(kingC.style, { left: kpr.left + "px", top: kpr.top + "px", zIndex: 3 });
+    kp.style.visibility = "hidden";
+    const glow = (cx, cy, size, cls, parent) => { const g = document.createElement("div"); g.className = "duelGlow " + cls;
+      Object.assign(g.style, { left: (cx - size / 2) + "px", top: (cy - size / 2) + "px", width: size + "px", height: size + "px" }); parent.appendChild(g); return g; };
+    dark.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-in", fill: "forwards" });
+    // the camera glides the pair to the centre of the screen, then keeps pushing in, never stopping
+    const midX = (kc.x + pcx) / 2, midY = kc.y, CX = W / 2, CY = H * .46;
+    const Z = Math.max(1.6, Math.min(3.2, W * .72 / (Math.abs(pcx - kc.x) + kpr.width * 2.6)));
+    const camT = s => [CX - s * midX, CY - s * midY];
+    const camS = s => `translate(${camT(s)[0]}px, ${camT(s)[1]}px) scale(${s})`;
+    const Z1 = 1 + (Z - 1) * .5;
+    fl.style.transformOrigin = "0 0";
+    const camA = fl.animate([{ transform: "translate(0px, 0px) scale(1)", easing: "cubic-bezier(.55,0,.25,1)" }, { transform: camS(Z1), offset: .3, easing: "cubic-bezier(.3,0,.4,1)" },
+      { transform: camS(Z) }], { duration: 5100, fill: "forwards" });
+    await wait(800);
+    const gP = glow(wpr.width / 2, wpr.height / 2, wpr.width * 3.4, "pawnGlow", fh);
+    gP.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "steps(2)", fill: "forwards" });
+    await wait(450);
+    const gK = glow(kc.x, kc.y, kpr.width * 3.4, "kingGlow", fl);
+    gK.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "steps(2)", fill: "forwards" });
+    const Zf = Z * 1.15;                                   // the camera punches in with the dash
+    const camK = s => `translate(${CX - s * kc.x}px, ${CY - s * kc.y}px) scale(${s})`;   // camera locked on the king
+    const kS = { x: CX, y: CY };                                                        // the king, dead centre after the whip
+    const tremble = kingC.animate([{ transform: "translate(0,0)" }, { transform: "translate(1px,-1px)" }, { transform: "translate(-1px,1px)" }], { duration: 110, iterations: Infinity, easing: "steps(3)" });
+    await wait(600); fb.say("…");
+    await wait(1100);
+    fsw.animate([{ filter: "drop-shadow(0 0 2px #fff)" }, { filter: "drop-shadow(0 0 14px #fff) drop-shadow(0 0 26px #e879f9)" }, { filter: "drop-shadow(0 0 2px #fff)" }], { duration: 500 });
+    await wait(1000);
+    fb.say("?!");
+    await wait(700);
+    fb.el.remove();
+    await wait(450);          // silence
 
-  // 2. IMPACT FRAME: inverted, high contrast, black background
-  impact.style.opacity = 1;
-  card.style.filter = "invert(1) grayscale(1) contrast(2.2)";
-  lines.color = "rgba(255,255,255,.55)"; lines.inner = 220;
-  FX.shake(card, 10, 300);
+    // THE DASH: the pawn blurs straight through the king
+    const dashX = (kpr.left - wpr.left) - kpr.width * 1.3;
+    for (let k = 1; k <= 4; k++) {
+      const g = fh.cloneNode(true); g.style.left = (wpr.left + dashX * k / 5) + "px"; g.style.opacity = .45; fl.appendChild(g);
+      g.animate([{ opacity: .45 }, { opacity: 0 }], { duration: 320, delay: k * 22, fill: "forwards" }).finished.then(() => g.remove());
+    }
+    fh.animate([{ transform: "none" }, { transform: `translateX(${dashX}px)` }], { duration: 130, easing: "cubic-bezier(.9,0,1,1)", fill: "forwards" });
+    fl.animate([{ transform: camS(Z) }, { transform: camK(Zf) }], { duration: 170, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });   // whip onto the king with the dash
+    camA.cancel();
+    fsw.animate([{ transform: "rotate(-62deg)" }, { transform: "rotate(-175deg)" }], { duration: 130, easing: "ease-in", fill: "forwards" });
+    lines = { cx: kS.x, cy: kS.y, color: "rgba(255,255,255,.8)", inner: 70 }; drawLines();
+    await wait(170);
+    lines = null;
+    tremble.cancel();
+    await wait(420);          // FREEZE... nothing moves
 
-  // 3. SLASHES along three lines across the card
-  const slashLines = [[0, .30, 1, .60], [.35, 0, .65, 1], [0, .78, 1, .22]];
-  for (const [x1, y1, x2, y2] of slashLines) {
-    const ax = cr.left + x1 * cr.width, ay = cr.top + y1 * cr.height, bx = cr.left + x2 * cr.width, by = cr.top + y2 * cr.height;
-    const ang = Math.atan2(by - ay, bx - ax), ext = 400;
-    const s = document.createElement("div"); s.className = "slash";
-    s.style.left = (ax - Math.cos(ang) * ext) + "px"; s.style.top = (ay - Math.sin(ang) * ext - 3) + "px";
-    s.style.width = (Math.hypot(bx - ax, by - ay) + ext * 2) + "px"; s.style.transform = `rotate(${ang}rad) scaleX(0)`;
-    L.appendChild(s);
-    s.animate([{ transform: `rotate(${ang}rad) scaleX(0)` }, { transform: `rotate(${ang}rad) scaleX(1)` }],
-      { duration: 110, easing: "ease-in", fill: "forwards" });
-    await wait(140);
+    // SLASHES FILL THE SCREEN
+    const slashAt = (ang, off) => {
+      const px = kS.x - Math.sin(ang) * off, py = kS.y + Math.cos(ang) * off, len = Math.hypot(W, H) * 1.3;
+      const s = document.createElement("div"); s.className = "slash";
+      s.style.left = (px - Math.cos(ang) * len / 2) + "px"; s.style.top = (py - Math.sin(ang) * len / 2 - 3) + "px";
+      s.style.width = len + "px"; s.style.transform = `rotate(${ang}rad) scaleX(0)`;
+      L.appendChild(s);
+      s.animate([{ transform: `rotate(${ang}rad) scaleX(0)` }, { transform: `rotate(${ang}rad) scaleX(1)` }], { duration: 90, easing: "ease-in", fill: "forwards" });
+    };
+    const N = 9;
+    for (let s = 0; s < N; s++) {
+      slashAt((s / N) * Math.PI + (Math.random() - .5) * .25, 0);
+      fl.style.filter = s % 2 ? "" : "invert(1) contrast(2)";
+      FX.shake(fl, 6, 120);
+      await wait(s < 3 ? 160 : 95);
+    }
+    fl.style.filter = "invert(1) contrast(2)";
+    await wait(120);
+    fl.style.filter = "";
+    await wait(380);
+
+    // THE KING EXPLODES into shattered glass
+    const c0 = kS, R = Math.hypot(W, H) * 1.3, n = 13;
+    const angs = Array.from({ length: n }, (_, i) => (i / n) * Math.PI * 2 + Math.random() * .35);
+    const P = (a, r) => [c0.x + Math.cos(a) * r, c0.y + Math.sin(a) * r];
+    const glass = document.createElement("div"); glass.className = "glass";
+    const ring = rr => angs.map(a => P(a, rr + (Math.random() - .5) * rr * .35).join(",")).join(" ") + " " + P(angs[0], rr).join(",");
+    glass.innerHTML = angs.map((a, i) => { const b = angs[(i + 1) % n] + (i === n - 1 ? Math.PI * 2 : 0);
+        return `<div class="gshard" style="clip-path: polygon(${c0.x}px ${c0.y}px, ${P(a, R).join("px ")}px, ${P(b, R).join("px ")}px)"></div>`; }).join("") +
+      `<svg class="gcr">${angs.map(a => `<polyline points="${c0.x},${c0.y} ${P(a + .04, 90).join(",")} ${P(a - .03, 220).join(",")} ${P(a, R).join(",")}"/>`).join("")}
+        <polyline points="${ring(70)}"/><polyline points="${ring(190)}"/><polyline points="${ring(330)}"/></svg>`;
+    glass.style.opacity = 0;
+    L.appendChild(glass);
+    // the king's silhouette cracks first...
+    kingC.style.filter = "drop-shadow(0 0 6px #fff) drop-shadow(0 0 16px #ff4d6d)";
+    FX.shake(kingC, 5, 400);
+    await wait(420);
+    glass.style.opacity = 1;
+    L.querySelectorAll(".slash").forEach(s => s.remove());
+    glass.querySelectorAll("polyline").forEach((pl, i) => { const len = pl.getTotalLength();
+      pl.style.strokeDasharray = len; pl.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 180, delay: i * 18, easing: "steps(4)", fill: "both" }); });
+    FX.shake(glass, 12, 420);
+    await wait(700);
+
+    // behind the glass: the pawn has taken the king's place, and the king's tile has become Transcendent
+    fl.remove();
+    const T = RARITY.transcendent;
+    kingTile.style.setProperty("--c", T.color); kingTile.style.setProperty("--glow", hexGlow(T.color, .55));
+    kingTile.classList.add("rainbow", "win");
+    kingTile.querySelector(".lbl").textContent = T.name;
+    setPiece(kp, "P"); kp.style.visibility = "";
+    card.style.transformOrigin = "0 0";
+    const cR = card.getBoundingClientRect();
+    const tc = [CX - Zf * kc.x + (Zf - 1) * cR.left, CY - Zf * kc.y + (Zf - 1) * cR.top];    // exactly the duel camera's framing (locked on the king's tile)
+    const holdZ = card.animate([{ transform: `translate(${tc[0]}px, ${tc[1]}px) scale(${Zf})` }, { transform: `translate(${tc[0]}px, ${tc[1]}px) scale(${Zf})` }], { duration: 10, fill: "forwards" });
+    impact.style.opacity = 0;
+    glass.querySelector(".gcr").remove();
+    glass.querySelectorAll(".gshard").forEach((s, i) => {
+      const m = angs[i] + Math.PI / n, d = Math.max(W, H) * (.9 + Math.random() * .5);
+      s.animate([{ transform: "none" }, { transform: `translate(${Math.cos(m) * d}px, ${Math.sin(m) * d}px) rotate(${(Math.random() - .5) * 90}deg) scale(1.15)` }],
+        { duration: 700, easing: "cubic-bezier(.15,.8,.3,1)", fill: "forwards" });
+    });
+    FX.flash("#fff", .85, 320);
+    FX.burst(kS.x, kS.y, 170, FX.RAINBOW, 1.5);
+    FX.shock(kS.x, kS.y, "#ff4d6d", 10, 700); FX.shock(kS.x, kS.y, "#2ad1a3", 12, 800, 120); FX.shock(kS.x, kS.y, "#e879f9", 14, 900, 240);
+    await wait(520);
+    glass.remove();
+    // measure the real, still geometry (cancel and re-apply in the same instant, so no frame is drawn in between)
+    holdZ.cancel();
+    const c0r = card.getBoundingClientRect(), p0 = kp.getBoundingClientRect();
+    const TG = { x: W / 2, y: H * .46 }, sF = 230 / p0.width;
+    const pcx0 = p0.left + p0.width / 2 - c0r.left, pcy0 = p0.top + p0.height / 2 - c0r.top;     // pawn centre, in card coordinates
+    const tA = tc;                                                                                // = the duel framing we're already showing
+    const tF = [TG.x - c0r.left - sF * pcx0, TG.y - c0r.top - sF * pcy0];                        // pawn centred, exactly the big pawn's size
+    zoom = card.animate([{ transform: `translate(${tA[0]}px, ${tA[1]}px) scale(${Zf})` }, { transform: `translate(${tF[0]}px, ${tF[1]}px) scale(${sF})` }],
+      { duration: 2300, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards" });
+    const heroEl = L.querySelector(".hero"), heroP = heroEl.querySelector("piece");
+    setPiece(heroP, "p");
+    if (heroP.classList.contains("glyph")) heroP.style.fontSize = (parseFloat(getComputedStyle(kp).fontSize) / kpr.width * 230) + "px";   // same proportions as the tile's pawn
+    heroEl.style.transform = "scale(1)"; heroEl.style.opacity = 0;
+    await zoom.finished;      // the camera lands exactly on the pawn, the same size and spot as the big pawn
+    await wait(250);
+    L.querySelector(".whiteout").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-in-out", fill: "forwards" });
+    heroEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-in-out", fill: "forwards" });
+    await wait(720);
+    L.querySelector(".whiteout").style.opacity = 1;
+    heroEl.style.opacity = 1;
   }
-  await wait(160);
-
-  // 4. SHATTER: cut the card into pieces along the slashes and blast them apart
-  const polys = [
-    "0% 0%, 35% 0%, 48% 44%, 0% 30%", "35% 0%, 100% 0%, 100% 22%, 58% 41%, 48% 44%",
-    "100% 22%, 100% 60%, 54% 47%, 58% 41%", "48% 44%, 54% 47%, 100% 60%, 100% 100%, 65% 100%",
-    "0% 30%, 48% 44%, 65% 100%, 30% 100%, 0% 78%", "0% 78%, 30% 100%, 0% 100%",
-  ];
-  const frags = polys.map((poly, i) => {
-    const f = card.cloneNode(true);
-    f.classList.add("frag");
-    Object.assign(f.style, { left: cr.left + "px", top: cr.top + "px", width: cr.width + "px", boxSizing: "border-box",
-      transform: "scale(2.3)", transformOrigin: `${ox}px ${oy}px`, clipPath: `polygon(${poly})`, animation: "none", transition: "none" });
-    f.style.filter = "invert(1) grayscale(1) contrast(2.2)";
-    L.appendChild(f);
-    return f;
-  });
-  card.style.visibility = "hidden";
-  L.querySelectorAll(".slash").forEach(s => s.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }));
-  frags.forEach((f, i) => {
-    const a = (i / frags.length) * Math.PI * 2 + Math.random() * .6, d = 500 + Math.random() * 300;
-    f.animate([{ transform: "scale(2.3) translate(0,0) rotate(0deg)", opacity: 1 },
-               { transform: `scale(2.3) translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) rotate(${(Math.random() - .5) * 120}deg)`, opacity: 0 }],
-      { duration: 750, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
-  });
-  await wait(260);
-
-  // 5. EXPLODE INTO WHITE
-  await L.querySelector(".white").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, fill: "forwards", easing: "ease-out" }).finished;
-  lines = null; impact.style.opacity = 0; frags.forEach(f => f.remove());
 
   // 6. THE PAWN, with rainbow bands sweeping across the screen
   const hero = L.querySelector(".hero"), hp = hero.querySelector("piece");
   setPiece(hp, "p");
   L.querySelector(".bands").classList.add("go");
-  hero.animate([{ transform: "scale(0) rotate(-20deg)" }, { transform: "scale(1.25) rotate(4deg)", offset: .7 }, { transform: "scale(1) rotate(0)" }],
+  if (fight) hero.animate([{ transform: "scale(1)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 700, easing: "ease-in-out", fill: "forwards" });
+  else hero.animate([{ transform: "scale(0) rotate(-20deg)" }, { transform: "scale(1.25) rotate(4deg)", offset: .7 }, { transform: "scale(1) rotate(0)" }],
     { duration: 520, easing: "cubic-bezier(.2,1.4,.4,1)", fill: "forwards" });
   lines = { cx: W / 2, cy: H * .46, color: "rgba(0,0,0,.10)", inner: 150 }; drawLines();
   await wait(700);
 
   // 7. FLICK through every piece, faster and faster, then snap back to the pawn
   const cycle = ["n", "b", "r", "q", "k"];
-  let delay = 170, i = 0;
-  while (delay > 38) {
+  let delay = 210, i = 0;
+  while (delay > 34) {
     setPiece(hp, cycle[i++ % cycle.length]);
     hp.animate([{ transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: Math.max(delay, 60) });
     await wait(delay);
-    delay *= .86;
+    delay *= .9;
   }
   setPiece(hp, "p");
   hero.animate([{ transform: "scale(1.6)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(.2,1.6,.4,1)" });
@@ -1041,14 +1656,162 @@ async function transcendentCutscene(card, tile) {
     { opacity: 1, transform: "scale(1) skewX(-12deg)", filter: "blur(0)" }], { duration: 420, easing: "cubic-bezier(.2,1.3,.4,1)", fill: "forwards" });
   await wait(250);
   L.querySelector(".csub").animate([{ opacity: 0, letterSpacing: ".8em" }, { opacity: 1, letterSpacing: ".3em" }], { duration: 500, fill: "forwards" });
-  await wait(1500);
+  await wait(1100);
 
-  // 9. BACK TO THE CARD
-  card.style.filter = ""; card.style.visibility = "";
-  zoom.cancel(); card.style.transformOrigin = "";
+  // 9. THE ANIME REBUILD: freeze frame, ink on paper, manga panels, pieces slam in waves, the kings face off
+  await wait(400);
   lines = null;
-  await L.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 550, easing: "ease-in", fill: "forwards" }).finished;
+  zoom.cancel(); card.style.transformOrigin = ""; card.style.filter = "";
+  const spin = card.querySelector(".spin"); if (spin) { spin.style.transition = "none"; spin.classList.add("done"); }
+  const wrapEl = card.querySelector(".boardWrap");
+  const br = wrapEl.getBoundingClientRect();
+  const flip = !!(bril && bril.flip);
+  const board = document.createElement("div"); board.className = "rebuild cg-wrap";
+  Object.assign(board.style, { position: "fixed", left: br.left + "px", top: br.top + "px", width: BW + "px", height: BW + "px", zIndex: 12 });
+  L.appendChild(board);
+  ["ctitle", "csub", "bands", "crays"].forEach(c => { const el = L.querySelector("." + c); if (el) { el.getAnimations().forEach(a => a.cancel()); el.style.opacity = 0; el.classList.remove("go"); } });
+  hero.classList.add("noHalo");
+  const impactFrame = async (ms = 110) => { L.style.filter = "invert(1) grayscale(1) contrast(3)"; await wait(ms); L.style.filter = ""; };
+  const pawnSq = bril ? bril.from : "a2";
+  const pxy = xy(pawnSq, flip), hr = hero.getBoundingClientRect();
+  const tx = br.left + pxy.x + SQ / 2 - (hr.left + hr.width / 2), ty = br.top + pxy.y + SQ / 2 - (hr.top + hr.height / 2);
+  // the pawn dives onto its square in choppy frames
+  await hero.animate([{ transform: "scale(1)" }, { transform: `translate(${tx * .3}px, ${ty * .3 - 70}px) scale(1.3) rotate(-10deg)`, offset: .4 },
+    { transform: `translate(${tx}px, ${ty}px) scale(${SQ / 230})` }], { duration: 560, easing: "steps(7)", fill: "forwards" }).finished;
+  if (bril) setPiece(hp, bril.flip ? "p" : "P");
+  hero.style.zIndex = 13;   // above the new board, below the manga panels
+  // FREEZE FRAME
+  await impactFrame(140);
+  FX.shake(board, 8, 260);
+  await wait(450);
+
+  // the grid is inked on, racing out from the pawn
+  const pr = pxy.y / SQ + .5, pcI = pxy.x / SQ + .5;
+  const rough = (x1, y1, x2, y2) => { const pts = []; for (let k = 0; k <= 6; k++) { const f = k / 6, j = k && k < 6 ? (Math.random() - .5) * 3 : 0;
+    pts.push((x1 + (x2 - x1) * f + (y1 === y2 ? 0 : j)).toFixed(1) + "," + (y1 + (y2 - y1) * f + (y1 === y2 ? j : 0)).toFixed(1)); } return pts.join(" "); };
+  let svgL = "";
+  for (let k = 0; k <= 8; k++) {
+    const edge = k === 0 || k === 8, w = edge ? 4.5 : 2.4;
+    svgL += `<polyline data-d="${Math.abs(k - pr)}" stroke-width="${w}" points="${rough(-8, k * SQ, BW + 8, k * SQ)}"/>`;
+    svgL += `<polyline data-d="${Math.abs(k - pcI)}" stroke-width="${w}" points="${rough(k * SQ, -8, k * SQ, BW + 8)}"/>`;
+  }
+  board.insertAdjacentHTML("beforeend", `<svg class="ink" width="${BW}" height="${BW}">${svgL}</svg>`);
+  const ink = board.querySelector(".ink");
+  ink.querySelectorAll("polyline").forEach(pl => { const len = pl.getTotalLength(); pl.style.strokeDasharray = len;
+    pl.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 240, delay: +pl.dataset.d * 55, easing: "steps(4)", fill: "both" }); });
+  await wait(760);
+
+  // HARD CUT to colour, printed with halftone dots like a comic page
+  for (let f = 0; f < 8; f++) for (let r = 0; r < 8; r++) {
+    const name = "abcdefgh"[f] + (r + 1), { x, y } = xy(name, flip), light = (f + r) % 2;
+    const sq = document.createElement("div");
+    Object.assign(sq.style, { position: "absolute", left: x + "px", top: y + "px", width: SQ + "px", height: SQ + "px", zIndex: 1,
+      background: (light ? "var(--light)" : "var(--dark)"),
+      backgroundImage: `radial-gradient(rgba(0,0,0,${light ? .1 : .26}) 1.2px, transparent 1.8px)`, backgroundSize: "5px 5px" });
+    board.appendChild(sq);
+  }
+  await impactFrame(70);
+  FX.shake(board, 6, 220);
+  ink.animate([{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 1100, easing: "steps(4)", fill: "forwards" });
+  await wait(500);
+
+  // MANGA PANELS: close-ups of the big pieces slamming down
+  const pos = ChessLite.fromFen(bril.fen + " w - - 0 1").board;
+  const others = Object.entries(pos).filter(([sq, p]) => sq !== pawnSq && p.toLowerCase() !== "k");
+  const stars = [];
+  for (const t0 of "qrnbp") for (const [, p] of others) if (p.toLowerCase() === t0 && !stars.includes(p)) stars.push(p);
+  for (const p of ["Q", "q", "R", "r", "N"]) if (stars.length < 3 && !stars.includes(p)) stars.push(p);
+  const N = Math.min(5, stars.length), PW = W / N, sl = Math.min(60, W * .07), gap = 4;
+  const BG = ["#1b1534", "#341521", "#0f2e27", "#33280f", "#21123a"];
+  const mp = document.createElement("div"); mp.className = "mp cg-wrap"; L.appendChild(mp);
+  for (let i = 0; i < N; i++) {
+    const x0 = i * PW + (i ? gap : -sl), x1 = (i + 1) * PW - (i < N - 1 ? gap : -sl), cx = (i + .5) * PW;
+    const pnl = document.createElement("div");
+    pnl.style.clipPath = `polygon(${x0 + sl}px 0, ${x1 + sl}px 0, ${x1 - sl}px ${H}px, ${x0 - sl}px ${H}px)`;
+    pnl.style.background = `repeating-conic-gradient(from 0deg at ${cx}px ${H / 2}px, rgba(255,255,255,.2) 0deg 1.6deg, transparent 1.6deg 7deg), ${BG[i % BG.length]}`;
+    mp.appendChild(pnl);
+    const S = 64, sc = Math.min(3.4, PW * 1.35 / S), pc0 = bigPiece(stars[i], S, pnl);
+    pc0.style.left = (cx - S / 2) + "px"; pc0.style.top = (H / 2 - S / 2) + "px";
+    pnl.animate([{ transform: `translateY(${i % 2 ? 60 : -60}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 120, easing: "steps(2)", fill: "both" });
+    pc0.animate([{ transform: `scale(${sc * 1.8}) rotate(-18deg)`, opacity: 0 }, { transform: `scale(${sc * .9}) rotate(4deg)`, opacity: 1, offset: .6 },
+      { transform: `scale(${sc})` }], { duration: 280, easing: "steps(4)", fill: "both" });
+    setTimeout(() => FX.shake(pnl, 7, 220), 170);
+    await wait(i === N - 1 ? 520 : 430);
+  }
+  await impactFrame(60);
+  await wait(550);
+  [...mp.children].forEach((pnl, i) => pnl.animate([{ transform: "none" }, { transform: `translateY(${i % 2 ? H : -H}px)` }], { duration: 260, easing: "steps(4)", fill: "forwards" }));
+  await wait(280); mp.remove();
+
+  // the rest SLAM in, in three waves, each from a different side
+  const rest = others.sort(() => Math.random() - .5);
+  const waves = [rest.filter(([, p]) => p.toLowerCase() === "p"), rest.filter(([, p]) => "nbr".includes(p.toLowerCase())), rest.filter(([, p]) => p.toLowerCase() === "q")].filter(w => w.length);
+  const DIRS = [[-1, 0], [0, -1], [1, 0]];
+  for (let k = 0; k < waves.length; k++) {
+    const [dx, dy] = DIRS[k % 3];
+    waves[k].forEach(([sq, p], j) => {
+      const { x, y } = xy(sq, flip);
+      const mk = op => { const el = document.createElement("piece"); setPiece(el, p);
+        Object.assign(el.style, { position: "absolute", left: x + "px", top: y + "px", width: SQ + "px", height: SQ + "px", zIndex: 5, transition: "none", opacity: op }); board.appendChild(el); return el; };
+      const kf = [{ transform: `translate(${dx * 280}px, ${dy * 280}px) scale(1.5)`, opacity: 0 }, { transform: `translate(${dx * 60}px, ${dy * 60}px) scale(1.25)`, opacity: 1, offset: .5 }, { transform: "none", opacity: 1 }];
+      mk(1).animate(kf, { duration: 200, delay: j * 16, easing: "steps(4)", fill: "both" });
+      const ghost = mk(.35);   // afterimage trail
+      ghost.animate(kf, { duration: 200, delay: j * 16 + 45, easing: "steps(4)", fill: "both" }).finished.then(() => ghost.remove());
+    });
+    await wait(230);
+    FX.shake(board, 9, 240);
+    const [s0] = waves[k][0], q0 = xy(s0, flip); FX.burst(br.left + q0.x + SQ / 2, br.top + q0.y + SQ / 2, 18, ["#111", "#fff"], .6);
+    if (k === waves.length - 1) await impactFrame(60);
+    await wait(420);
+  }
+
+  // THE KINGS: face-off, then both slam down together
+  const kings = Object.entries(pos).filter(([, p]) => p.toLowerCase() === "k");
+  const wK = kings.find(([, p]) => p === "K"), bK = kings.find(([, p]) => p === "k");
+  const duel = document.createElement("div"); duel.className = "mp cg-wrap"; L.appendChild(duel);
+  const half = (poly, bg, ch, cx) => {
+    const d = document.createElement("div"); d.style.clipPath = poly;
+    d.style.background = `repeating-conic-gradient(from 0deg at ${cx}px ${H / 2}px, rgba(255,255,255,.16) 0deg 1.4deg, transparent 1.4deg 6deg), ${bg}`;
+    duel.appendChild(d);
+    const S = 64, sc = Math.min(3.6, W * .42 / S), k = bigPiece(ch, S, d);
+    k.style.left = (cx - S / 2) + "px"; k.style.top = (H / 2 - S / 2) + "px"; k.style.transform = `scale(${sc})`;
+    k.animate([{ transform: `scale(${sc})` }, { transform: `scale(${sc * 1.06}) translate(1px,-1px)` }, { transform: `scale(${sc}) translate(-1px,1px)` }], { duration: 160, iterations: Infinity, easing: "steps(3)" });
+    return d;
+  };
+  const lH = half(`polygon(0 0, ${W * .56}px 0, ${W * .44}px ${H}px, 0 ${H}px)`, "#3d0b13", "K", W * .24);
+  const rH = half(`polygon(${W * .58}px 0, ${W}px 0, ${W}px ${H}px, ${W * .46}px ${H}px)`, "#0b1a3d", "k", W * .76);
+  lH.animate([{ transform: `translateX(${-W}px)` }, { transform: "none" }], { duration: 260, easing: "steps(4)", fill: "both" });
+  rH.animate([{ transform: `translateX(${W}px)` }, { transform: "none" }], { duration: 260, easing: "steps(4)", fill: "both" });
+  await wait(270);
+  await impactFrame(80);
+  FX.shake(duel, 10, 400);
+  const rumble = duel.animate([{ transform: "translate(0,0)" }, { transform: "translate(2px,-2px)" }, { transform: "translate(-2px,2px)" }], { duration: 90, iterations: Infinity, easing: "steps(3)" });
+  await wait(1600);
+  rumble.cancel();
+  lH.animate([{ transform: "none" }, { transform: `translate(${-W}px, ${-H * .3}px)` }], { duration: 260, easing: "steps(4)", fill: "forwards" });
+  rH.animate([{ transform: "none" }, { transform: `translate(${W}px, ${H * .3}px)` }], { duration: 260, easing: "steps(4)", fill: "forwards" });
+  await Promise.all([wK, bK].filter(Boolean).map(([sq, p]) => {
+    const { x, y } = xy(sq, flip);
+    const el = document.createElement("piece"); setPiece(el, p);
+    Object.assign(el.style, { position: "absolute", left: x + "px", top: y + "px", width: SQ + "px", height: SQ + "px", zIndex: 6, transition: "none" });
+    board.appendChild(el);
+    return el.animate([{ transform: "scale(4)", opacity: 0 }, { transform: "scale(.85)", opacity: 1, offset: .75 }, { transform: "scale(1)", opacity: 1 }],
+      { duration: 260, easing: "steps(4)", fill: "both" }).finished;
+  }));
+  duel.remove();
+  await impactFrame(150);
+  FX.shake(board, 16, 550); FX.flash("#fff", .6, 260);
+  await wait(350);
+  // rainbow shockwave from the pawn, then hold still for a beat
+  const pc = { x: br.left + pxy.x + SQ / 2, y: br.top + pxy.y + SQ / 2 };
+  FX.shock(pc.x, pc.y, "#ff4d6d", 9, 700); FX.shock(pc.x, pc.y, "#2ad1a3", 11, 800, 120); FX.shock(pc.x, pc.y, "#e879f9", 13, 900, 240);
+  FX.burst(pc.x, pc.y, 60, FX.RAINBOW, .9);
+  await wait(600);
+  card.style.visibility = "";
+  await wait(250);
+  await L.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: "ease-in", fill: "forwards" }).finished;
   L.classList.remove("on"); L.innerHTML = ""; L.getAnimations().forEach(a => a.cancel());
+  if (spin) spin.style.transition = "";
 }
 
 // celebration when the reel lands, scaled to the tier
@@ -1106,6 +1869,7 @@ const RARITY_PIECE = { common: "N", rare: "B", epic: "R", legendary: "Q", mythic
 const hexGlow = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 async function runSpin(card, rarity, onLand) {
   const spin = card.querySelector(".spin"); if (!spin) return;
+  if (SETTINGS.effects && CUT_TIERS.includes(rarity)) document.body.classList.add("cine");
   const reel = spin.querySelector(".reel");
   const keys = Object.keys(RARITY), TILE = 104, LAND = 30;
   const weights = SETTINGS.rarityChances;   // the reel's tiles follow the same chances
@@ -1124,38 +1888,53 @@ async function runSpin(card, rarity, onLand) {
     reel.appendChild(t);
     if (i === LAND) win = t;
   }
-  const centre = -(LAND * TILE + 48 - 176);
+  const centre = -(LAND * TILE + 48 - BW / 2);
   const endX = centre + (Math.random() - .5) * 60;            // stop somewhere on the winning tile
   const over = endX - 10 - Math.random() * 14;                // run a little past...
   const big = SETTINGS.effects && ["legendary", "mythic", "transcendent"].includes(rarity);
   if (SETTINGS.effects && rarity === "transcendent") {
-    // FAKE STOP: seem to land on the tile before (a Mythic!), hold... then lurch onto Transcendent
+    // FAKE STOP on a Mythic, it glitches, the pawn breaks out and forces the reel onto Transcendent
     const fake = endX + TILE;
     await reel.animate([{ transform: "translateX(0)" }, { transform: `translateX(${fake}px)` }],
-      { duration: 4200, easing: "cubic-bezier(.08,.75,.12,1)", fill: "forwards" }).finished;
-    await wait(900);
-    await reel.animate([{ transform: `translateX(${fake}px)` }, { transform: `translateX(${fake + 6}px)` }, { transform: `translateX(${over}px)` }],
-      { duration: 520, easing: "cubic-bezier(.5,0,.3,1.4)", fill: "forwards" }).finished;
+      { duration: 5600, easing: "cubic-bezier(.05,.7,.06,1)", fill: "forwards" }).finished;
+    if (SETTINGS.cutscene) {
+      const fight = await transcendentHijack(card, spin, reel, win, fake, over);
+      await transcendentCutscene(card, win, currentBril, fight);
+      if (onLand) onLand();
+      return;
+    }
+    else { await wait(900); await reel.animate([{ transform: `translateX(${fake}px)` }, { transform: `translateX(${over}px)` }], { duration: 520, fill: "forwards" }).finished; }
   } else {
     await reel.animate([{ transform: "translateX(0)" }, { transform: `translateX(${over}px)` }],
-      { duration: big ? 4300 : 3300, easing: big ? "cubic-bezier(.08,.75,.1,1)" : "cubic-bezier(.1,.7,.18,1)", fill: "forwards" }).finished;
+      { duration: big ? 4300 : (pace ? pace.spin : 3300), easing: big ? "cubic-bezier(.08,.75,.1,1)" : "cubic-bezier(.1,.7,.18,1)", fill: "forwards" }).finished;
   }
   await reel.animate([{ transform: `translateX(${over}px)` }, { transform: `translateX(${endX}px)` }],
     { duration: 380, easing: "ease-out", fill: "forwards" }).finished;   // ...and settle back
   win.classList.add("win"); reel.classList.add("settled");
+  if (SETTINGS.effects && SETTINGS.legendaryCutscene && rarity === "legendary" && currentBril) {
+    await wait(200);
+    await legendaryCutscene(card, currentBril);
+    if (onLand) onLand();          // gold Legendary glow on the card
+    return;                        // board already built: straight into the guessing round
+  }
   if (SETTINGS.effects && SETTINGS.mythicCutscene && rarity === "mythic" && currentBril && currentBril.year) {
     await wait(250);
+    if (Math.random() < (SETTINGS.mythicFakeGlitch || 0)) await mythicScare(card, win);
     await mythicCutscene(card, currentBril);
+    if (onLand) onLand();          // red Mythic glow on the card
+    return;                        // board already built: straight into the guessing round
   }
   if (SETTINGS.effects && SETTINGS.cutscene && rarity === "transcendent") {
     await wait(250);
-    await transcendentCutscene(card, win);
+    await transcendentCutscene(card, win, currentBril);
+    if (onLand) onLand();          // rarity colours + rainbow glow on the card
+    return;                        // the board is already built: straight into the guessing round
   }
   const landed = spin.querySelector(".landed");
   landed.classList.add("show"); if (big) landed.classList.add("slam");
   if (onLand) onLand();
   celebrateLand(rarity, win, card, spin);
-  await wait(bril_landPause(rarity));
+  await wait(CUT_TIERS.includes(rarity) || !pace ? bril_landPause(rarity) : pace.land);
   spin.classList.add("done");
   await wait(350);
 }
@@ -1163,12 +1942,47 @@ const bril_landPause = r => (r === "transcendent" ? 3400 : r === "mythic" ? 2600
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+// ---- rush mode: pace of the current alert ----
+const CUT_TIERS = ["legendary", "mythic", "transcendent"];
+let pace = null, currentCard = null, currentLevel = 0;
+function makePace(level, rarity) {
+  const full = SETTINGS.effects && CUT_TIERS.includes(rarity);
+  const fast = full ? 0 : level;                       // the big pulls always play in full
+  return [
+    { spin: 3300, land: 1100, guess: rarity === "transcendent" ? Math.max(SETTINGS.guessSeconds, 30) : SETTINGS.guessSeconds, step: 900, move: 720, hold: Math.max(SETTINGS.showSeconds * 1000 - 2500, 1500) },
+    { spin: 2000, land: 600,  guess: SETTINGS.busyGuessSeconds,  step: 500, move: 650, hold: 2500 },
+    { spin: 1500, land: 400,  guess: SETTINGS.rushGuessSeconds,  step: 350, move: 650, hold: 1500 },
+  ][fast];
+}
+function rushLevel() {
+  if (!SETTINGS.rushMode) return 0;
+  const waiting = queue.length;
+  return waiting >= SETTINGS.rushAt ? 2 : waiting >= SETTINGS.busyAt ? 1 : 0;
+}
+function updateQueueInfo() {
+  if (!currentCard) return;
+  const el = currentCard.querySelector(".qinfo"); if (!el) return;
+  const n = queue.length;
+  el.innerHTML = (currentLevel > 0 ? `<span class="rushTag">RUSH</span><br>` : "") + (n > 0 ? `+${n} spin${n === 1 ? "" : "s"} waiting` : "");
+}
+
 async function showNext() {
   if (busy || !queue.length) return;
   busy = true;
   const user = queue.shift();
+  const wasForced = !!forcedRarity;
+  if (user.recap) { await showRecapCard(); busy = false; showNext(); return; }
+  const isBonus = !!user.bonus;
+  if (user.milestone) forcedRarity = user.milestone;
+  if (isBonus) {                           // bonus rounds use the everyday tiers, no spin
+    const ks = ["common", "rare", "epic"], w = SETTINGS.rarityChances;
+    let r = Math.random() * (ks.reduce((s, k) => s + (w[k] || 0), 0) || 1);
+    forcedRarity = ks.find(k => (r -= (w[k] || 0)) < 0) || "rare";
+  }
   const bril = await pickBrilliancy();
   currentBril = bril;
+  currentLevel = rushLevel();
+  pace = makePace(currentLevel, bril.rarity);
   if (!bril.after) bril.after = ChessLite.placement(ChessLite.apply(ChessLite.fromFen(bril.fen), ChessLite.uci(bril.from + bril.to)));
   const { card, wrap, mover, flip } = buildCard(user, bril);
   const rar = rarityInfo(bril.rarity);
@@ -1181,21 +1995,30 @@ async function showNext() {
       const l = card.querySelector(".landed"); if (l) l.firstChild && l.classList.add("rainbowText");
     }
   };
-  const doSpin = SETTINGS.spin && bril.rarity !== "classic";
+  const doSpin = SETTINGS.spin && bril.rarity !== "classic" && !isBonus;
+  if (isBonus) card.classList.add("bonus");
+  else {
+    stats.spins++;
+    if (!stats.best || TIER_RANK[bril.rarity] > TIER_RANK[stats.best.rarity]) stats.best = { rarity: bril.rarity, name: user.name };
+    if (CUT_TIERS.includes(bril.rarity)) addHighlight(TIER_RANK[bril.rarity], `${rar.name} pulled by ${user.name}`);
+    saveStats();
+  }
   if (doSpin) card.classList.add("spinning"); else revealRarity();
   stage.appendChild(card);
+  currentCard = card; updateQueueInfo();
   await wait(30);
   card.classList.add("show");
   chime();
   if (doSpin) { await runSpin(card, bril.rarity, revealRarity); card.classList.remove("spinning"); }
+  document.body.classList.remove("cine");
 
   // ---- Guess the move ----
   let round = null;
   if (SETTINGS.guessSeconds > 0) {
     round = startGuessRound(bril, card);
     const bar = card.querySelector(".timer i");
-    bar.animate([{ width: "100%" }, { width: "0%" }], { duration: SETTINGS.guessSeconds * 1000, fill: "forwards" });
-    await wait(SETTINGS.guessSeconds * 1000);
+    bar.animate([{ width: "100%" }, { width: "0%" }], { duration: pace.guess * 1000, fill: "forwards" });
+    await wait(pace.guess * 1000);
     guessing = null;
   } else await wait(600);
   card.classList.add("revealed");
@@ -1208,49 +2031,57 @@ async function showNext() {
   if (round) {
     const n = round.correct.length;
     res.textContent = n === 0 ? (round.count ? "Nobody found it!" : "")
-      : round.correct[0].name + " found it first! +" + SETTINGS.firstGuessPoints * rar.mult * (isBoosted(round.correct[0].key) ? 2 : 1) +
-        (isBoosted(round.correct[0].key) ? " (2×)" : "") + (n > 1 ? "  ·  " + n + " got it right" : "");
+      : round.correct[0].name + " found it first! +" + pointsFor(0, round.correct[0].key, rar.mult, isBonus) +
+        (isBonus || isBoosted(round.correct[0].key) ? " (2×)" : "") + (n > 1 ? "  ·  " + n + " got it right" : "");
     if (!res.textContent) res.remove();
-    award(round, rar.mult);
+    award(round, rar.mult, isBonus);
+    if (bril.rarity === "transcendent" && !wasForced && SETTINGS.useLichess && !/test/.test(location.search)) addHallOfFame(user.name);
+    stats.guesses += round.count;
+    if (n && round.firstMs != null && round.firstMs < 3000)
+      addHighlight(3, `${round.correct[0].name} found the answer in ${(round.firstMs / 1000).toFixed(1)}s`);
+    saveStats();
     tickBoosts();
   } else res.remove();
   const lead = card.querySelector(".lead");
   const lbHtml = round ? leaderboardHtml(SETTINGS.leaderboardSize, new Set(round.correct.map(c => c.key))) : "";
   if (lbHtml) lead.innerHTML = lbHtml; else lead.remove();
 
-  await wait(500);
+  await wait(Math.min(500, pace.step));
   drawArrow(wrap.querySelector("svg.arrows"), bril.from, bril.to, flip);
   wrap.querySelector(`.sq[data-sq="${bril.from}"]`)?.classList.add("from");
 
-  await wait(900);
+  await wait(pace.step);
   if (mover) {
     const a = xy(bril.from, flip), b = xy(bril.to, flip);
     mover.classList.add("moving");
     mover.style.transform = `translate(${b.x - a.x}px, ${b.y - a.y}px)`;
   }
-  await wait(720);
+  await wait(pace.move);
   // remove captured pieces (including en passant) and show promotions
   const afterBoard = ChessLite.fromFen(bril.after).board;
   wrap.querySelectorAll("piece.pc").forEach(p => {
     if (p !== mover && (p.dataset.sq === bril.to || !afterBoard[p.dataset.sq])) p.remove();
   });
+  if (mover && bril.promo && bril.rarity === "transcendent" && SETTINGS.effects) await promoReveal(bril, wrap, flip, mover);
+  if (mover) mover.style.visibility = "";
   if (mover && bril.promo) setPiece(mover, mover.classList.contains("white") ? bril.promo.toUpperCase() : bril.promo);
   wrap.querySelector("svg.arrows").innerHTML = "";
   wrap.querySelector(`.sq[data-sq="${bril.to}"]`)?.classList.add("to");
   const { x, y } = xy(bril.to, flip);
   const badge = document.createElement("div");
   badge.className = "badge"; badge.textContent = "!!";
-  badge.style.left = Math.min(x + SQ - 14, 352 - 23) + "px";
+  badge.style.left = Math.min(x + SQ - 14, BW - 23) + "px";
   badge.style.top = Math.max(y - 8, 1) + "px";
   wrap.appendChild(badge);
   requestAnimationFrame(() => badge.classList.add("pop"));
   celebrateMove(bril.rarity, wrap.querySelector(`.sq[data-sq="${bril.to}"]`), card);
   if (SETTINGS.sparkles) sparkles(wrap, bril.to, flip);
 
-  await wait(Math.max(SETTINGS.showSeconds * 1000 - 2500, 1500));
+  await wait(pace.hold);
   card.classList.remove("show"); card.classList.add("hide");
   await wait(450);
   card.remove();
+  currentCard = null;
   busy = false;
   showNext();
 }
@@ -1258,23 +2089,56 @@ async function showNext() {
 // ---- leaderboard (saved in the browser, starts fresh each day) ----
 const LB_KEY = "brilliantMoveLeaderboard";
 const today = () => new Date().toISOString().slice(0, 10);
+const CHAMP_KEY = "brilliantMoveChampion", WEEK_KEY = "brilliantMoveWeekly", STATS_KEY = "brilliantMoveStats";
+const weekKey = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
 function loadScores() {
   try {
     const s = JSON.parse(localStorage.getItem(LB_KEY) || "null");
+    if (s && s.date !== today() && s.scores) {           // a new day: remember last stream's champion
+      const top = Object.values(s.scores).sort((a, b) => b.pts - a.pts)[0];
+      if (top && top.pts > 0) localStorage.setItem(CHAMP_KEY, JSON.stringify({ name: top.name, pts: top.pts, date: s.date }));
+    }
     if (s && s.date === today() && !location.search.includes("reset")) return s.scores;
   } catch (e) {}
   return {};
 }
+function loadWeekly() {
+  try { const w = JSON.parse(localStorage.getItem(WEEK_KEY) || "null"); if (w && w.week === weekKey()) return w.scores; } catch (e) {}
+  return {};
+}
+let weekly = loadWeekly();
+function saveWeekly() { try { localStorage.setItem(WEEK_KEY, JSON.stringify({ week: weekKey(), scores: weekly })); } catch (e) {} }
+function loadChampion() { try { const c = JSON.parse(localStorage.getItem(CHAMP_KEY) || "null"); return c && c.date !== today() ? c : null; } catch (e) { return null; } }
+
+// stream stats for the recap and the highlight log (start fresh each day)
+const freshStats = () => ({ date: today(), follows: 0, spins: 0, guesses: 0, likes: 0, goals: 0, best: null, highlights: [] });
+function loadStats() {
+  try { const s = JSON.parse(localStorage.getItem(STATS_KEY) || "null"); if (s && s.date === today()) return s; } catch (e) {}
+  return freshStats();
+}
+let stats = loadStats();
+function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch (e) {} }
+const clockNow = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+function addHighlight(weight, text) {
+  stats.highlights.push({ t: clockNow(), w: weight, text });
+  if (stats.highlights.length > 60) stats.highlights.shift();
+  saveStats();
+}
+const TIER_RANK = { classic: 0, common: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, transcendent: 6 };
 let scores = loadScores();
 function saveScores() { try { localStorage.setItem(LB_KEY, JSON.stringify({ date: today(), scores })); } catch (e) {} }
 const isBoosted = key => SETTINGS.giftBoost && scores[key] && (scores[key].boost || 0) > 0;
-function award(round, mult = 1) {
+// points: rarity multiplier, then 2x if it's a bonus round OR the guesser has a gift boost (never more than 2x)
+const pointsFor = (i, key, mult, bonus) => (i === 0 ? SETTINGS.firstGuessPoints : SETTINGS.correctGuessPoints) * mult * (bonus || isBoosted(key) ? 2 : 1);
+function award(round, mult = 1, bonus = false) {
   round.correct.forEach((c, i) => {
+    const pts = pointsFor(i, c.key, mult, bonus);
     const s = scores[c.key] || (scores[c.key] = { name: c.name, pts: 0 });
-    s.name = c.name;
-    s.pts += (i === 0 ? SETTINGS.firstGuessPoints : SETTINGS.correctGuessPoints) * mult * (isBoosted(c.key) ? 2 : 1);
+    s.name = c.name; s.pts += pts;
+    const w = weekly[c.key] || (weekly[c.key] = { name: c.name, pts: 0 });
+    w.name = c.name; w.pts += pts;
   });
-  saveScores();
+  saveScores(); saveWeekly();
 }
 // every finished round uses up one 2x round for everyone who has some banked
 function tickBoosts() {
@@ -1282,9 +2146,9 @@ function tickBoosts() {
   for (const s of Object.values(scores)) if (s.boost > 0) { s.boost--; changed = true; }
   if (changed) saveScores();
 }
-function toast(html, ms = 4500) {
+function toast(html, ms = 4500, cls = "") {
   const box = document.getElementById("toasts"); if (!box) return;
-  const t = document.createElement("div"); t.className = "toast"; t.innerHTML = html; box.appendChild(t);
+  const t = document.createElement("div"); t.className = "toast " + cls; t.innerHTML = html; box.appendChild(t);
   t.animate([{ opacity: 0, transform: "translateY(-12px)" }, { opacity: 1, transform: "none" }], { duration: 250, fill: "forwards" });
   setTimeout(() => t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }).finished.then(() => t.remove()), ms);
 }
@@ -1296,6 +2160,107 @@ function handleGift(name, key, coins) {
   s.boost = Math.min(SETTINGS.boostMaxRounds, (s.boost || 0) + add);
   saveScores();
   toast(`<b>2×</b> points for ${esc(s.name)}! <b>${s.boost}</b> rounds of double points`);
+  if ((coins || 0) >= 100) addHighlight(2, `${s.name} sent a ${coins}-coin gift`);
+}
+
+// ---- like goal ----
+let onBonusQueued = null;   // the phone test page hooks this
+function renderHud(pop) {
+  const el = document.getElementById("hud"); if (!el) return;
+  const show = SETTINGS.likeGoal > 0 && (LIKES_ONLY || SETTINGS.likeBarOnOverlay);
+  el.classList.toggle("on", !!show); if (!show) return;
+  const g = SETTINGS.likeGoal, cur = stats.likes % g;
+  const nextMs = Object.entries(SETTINGS.likeMilestones || {}).map(([at, t]) => [+at, t])
+    .filter(([at, t]) => RARITY[t] && at > stats.likes).sort((a, b) => a[0] - b[0])[0];
+  el.innerHTML = `<div class="lbl"><b>Like goal${stats.goals ? " " + (stats.goals + 1) : ""}</b><span>${cur.toLocaleString("en-GB")} / ${g.toLocaleString("en-GB")}</span></div>
+    <div class="bar"><i style="width:${(100 * cur / g).toFixed(1)}%"></i></div>
+    <div class="hint">Full bar = bonus round, double points for everyone</div>${nextMs ? (() => {
+      const pct = 100 * stats.likes / nextMs[0], c = RARITY[nextMs[1]].color;
+      return `<div class="lbl ms"><b style="color:${c}">Guaranteed ${RARITY[nextMs[1]].name}</b><span>${stats.likes.toLocaleString("en-GB")} / ${nextMs[0].toLocaleString("en-GB")}</span></div>
+      <div class="bar"><i style="width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${c}, ${hexGlow(c, .55)})"></i></div>`; })() : ""}`;
+  if (pop) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+}
+function handleLikes(n) {
+  n = Math.max(0, Math.floor(n || 0)); if (!n) return;
+  const g = SETTINGS.likeGoal, before = g > 0 ? Math.floor(stats.likes / g) : 0, prev = stats.likes;
+  stats.likes += n;
+  const after = g > 0 ? Math.floor(stats.likes / g) : 0;
+  const hit = Object.entries(SETTINGS.likeMilestones || {}).map(([at, tier]) => [+at, tier])
+    .filter(([at, tier]) => RARITY[tier] && prev < at && stats.likes >= at).sort((a, b) => a[0] - b[0]);
+  for (const [at, tier] of hit) {
+    const label = at.toLocaleString("en-GB") + " likes";
+    addHighlight(TIER_RANK[tier], `${label}: guaranteed ${RARITY[tier].name} unlocked`);
+    toast(`<b>${label}!</b> Chat unlocked a guaranteed <b>${RARITY[tier].name}</b>`, 6000, "champ");
+    queue.push({ milestone: tier, at, name: "Chat (" + label + ")" });
+    if (onBonusQueued) onBonusQueued();
+    showNext();
+  }
+  for (let k = before + (hit.length ? 1 : 0); k < after; k++) {   // a milestone replaces that goal's bonus round
+    stats.goals++;
+    if (queue.some(q => q.bonus)) continue;            // never stack bonus rounds: one waiting is enough
+    addHighlight(2, `Like goal ${stats.goals} reached`);
+    toast(`<b>Like goal reached!</b> Bonus round coming up: double points for everyone`, 5000, "champ");
+    queue.push({ bonus: true, name: "Like goal" });
+    if (onBonusQueued) onBonusQueued();
+    showNext();
+  }
+  saveStats();
+  renderHud(after > before);
+  updateQueueInfo();
+}
+
+// ---- welcome new viewers (grouped so chat isn't flooded) ----
+const joinBuf = [], welcomed = new Set();
+function handleJoin(name, key) {
+  if (!SETTINGS.welcomeViewers || !name) return;
+  if (key && welcomed.has(key)) return;
+  if (key) welcomed.add(key);
+  joinBuf.push(name);
+}
+setInterval(() => {
+  if (!joinBuf.length) return;
+  const n = joinBuf.splice(0);
+  const who = n.length === 1 ? `<b>${esc(n[0])}</b>` : n.length === 2 ? `<b>${esc(n[0])}</b> and <b>${esc(n[1])}</b>`
+    : `<b>${esc(n[0])}</b>, <b>${esc(n[1])}</b> and ${n.length - 2} other${n.length === 3 ? "" : "s"}`;
+  toast(`Welcome ${who}! Type A, B, C or D when a puzzle is up`, 4000, "welcome");
+}, 4000);
+
+// ---- end-of-stream recap ----
+function requestRecap() {
+  if (queue.some(q => q.recap)) return;
+  queue.unshift({ recap: true });
+  showNext();
+}
+const CROWN_SVG = `<svg class="crown" viewBox="0 0 96 70"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#fff1bf"/><stop offset=".5" stop-color="#f0c14a"/><stop offset="1" stop-color="#a8781c"/></linearGradient></defs>
+  <path d="M8 58 L4 16 L28 36 L48 6 L68 36 L92 16 L88 58 Z" fill="url(#cg)" stroke="#6b4a0c" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="8" y="58" width="80" height="9" rx="2" fill="url(#cg)" stroke="#6b4a0c" stroke-width="2"/>
+  <circle cx="4" cy="16" r="4" fill="#ff4d6d"/><circle cx="48" cy="6" r="5" fill="#26c2a3"/><circle cx="92" cy="16" r="4" fill="#3d8bfd"/></svg>`;
+async function showRecapCard() {
+  const top = topScores(1)[0];
+  const wk = Object.entries(weekly).sort((a, b) => b[1].pts - a[1].pts).slice(0, 3);
+  const hl = [...stats.highlights].sort((a, b) => b.w - a.w).slice(0, 5);
+  const best = stats.best ? `${rarityInfo(stats.best.rarity).name} pulled by ${esc(stats.best.name)}` : "";
+  const card = document.createElement("div");
+  card.className = "card recap";
+  card.innerHTML = `<h2>Stream recap</h2><div class="when">${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
+    ${CROWN_SVG}
+    ${top ? `<div class="champ">Top guesser of the stream</div><div class="champName">${esc(top[1].name)}</div><div class="champPts">${top[1].pts} pts</div>`
+          : `<div class="champ">No guesses yet today</div>`}
+    <div class="grid"><div><b>${stats.follows}</b><span>new followers</span></div><div><b>${stats.spins}</b><span>spins</span></div>
+      <div><b>${stats.likes.toLocaleString("en-GB")}</b><span>likes</span></div></div>
+    <div class="best">${best ? "Best pull: <b>" + best + "</b>" : ""}${stats.guesses ? (best ? "  ·  " : "") + stats.guesses + " guesses from chat" : ""}</div>
+    ${wk.length ? `<h4>This week</h4>` + wk.map(([k, s], i) => `<div class="row"><span>${i + 1}. ${esc(s.name)}</span><span>${s.pts} pts</span></div>`).join("") : ""}
+    ${loadHof().length ? `<h4>Transcendent hall of fame</h4>` + loadHof().slice(0, 3).map((x, i) => `<div class="row"><span>#${i + 1} ${esc(x.name)}</span><span>${x.date}</span></div>`).join("") : ""}
+    ${hl.length ? `<h4>Best moments to clip</h4>` + hl.map(x => `<div class="row"><span>${esc(x.text)}</span><span>${x.t}</span></div>`).join("") : ""}`;
+  stage.appendChild(card);
+  await wait(30);
+  card.classList.add("show");
+  if (top) { const c = card.querySelector(".crown"), r = c.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, 60, ["#f0c14a", "#fff1bf", "#ff4d6d"], .9); }
+  await wait(SETTINGS.recapSeconds * 1000);
+  card.classList.remove("show"); card.classList.add("hide");
+  await wait(450);
+  card.remove();
 }
 function topScores(n) { return Object.entries(scores).sort((a, b) => b[1].pts - a[1].pts).slice(0, n); }
 function leaderboardHtml(n, highlight) {
@@ -1348,7 +2313,8 @@ function startGuessRound(bril, card) {
     : [sanN, bril.from + bril.to, piece + bril.to]);
   if (!piece && san.includes("x")) accept.add(san[0] + bril.to + (bril.promo || ""));   // pawn capture written like "ed5"
   guessing = { accept, seen: new Set(), correct: [], count: 0, card, mc: bril._mc,
-    correctLetter: bril._mc ? bril._mc.find(o => o.correct).letter : null, votes: { A: 0, B: 0, C: 0, D: 0 } };
+    correctLetter: bril._mc ? bril._mc.find(o => o.correct).letter : null, votes: { A: 0, B: 0, C: 0, D: 0 },
+    startedAt: performance.now(), firstMs: null };
   return guessing;
 }
 function handleChat(name, id, text) {
@@ -1370,15 +2336,20 @@ function handleChat(name, id, text) {
     const opt = guessing.card.querySelector(`.opt[data-l="${L}"]`);
     if (opt) { opt.querySelector("i").textContent = guessing.votes[L]; opt.classList.add("bump"); setTimeout(() => opt.classList.remove("bump"), 250); }
   } else right = tokens.some(t => guessing.accept.has(norm(t)));
-  if (right) guessing.correct.push({ key, name: name || "Someone" });
+  if (right) {
+    if (!guessing.correct.length) guessing.firstMs = performance.now() - guessing.startedAt;
+    guessing.correct.push({ key, name: name || "Someone" });
+  }
   const c = guessing.card.querySelector(".guessCount");
   if (c) c.textContent = guessing.count + (guessing.count === 1 ? " guess" : " guesses");
 }
 
 function addFollower(name, avatar, id) {
+  setTimeout(updateQueueInfo, 0);
   const key = id || name;
   if (SETTINGS.onlyOncePerUser && key && seen.has(key)) return;
   if (key) seen.add(key);
+  stats.follows++; saveStats();
   queue.push({ name: name || "Someone", avatar });
   showNext();
 }
@@ -1629,9 +2600,15 @@ function connect() {
     const display = String(d.displayType || d.label || "").toLowerCase();
     if (type === "chat" || type === "comment") {
       const cu = d.user || d;
-      handleChat(cu.nickname || cu.uniqueId, cu.userId || cu.uniqueId, d.comment || d.text || "");
+      const text = String(d.comment || d.text || "").trim();
+      const host = String(SETTINGS.hostUsername || "").replace(/^@/, "").toLowerCase();
+      if (/^!recap$/i.test(text) && host && String(cu.uniqueId || cu.username || "").toLowerCase() === host) { requestRecap(); return; }
+      handleChat(cu.nickname || cu.uniqueId, cu.userId || cu.uniqueId, text);
       return;
     }
+    if (type === "like") { handleLikes(d.likeCount || 1); return; }
+    if (type === "member" || type === "join") { const mu = d.user || d; handleJoin(mu.nickname || mu.uniqueId, mu.userId || mu.uniqueId); return; }
+    if (type === "streamend" || type === "stream_end") { requestRecap(); return; }
     if (type === "gift") {
       const gu = d.user || d;
       if (d.giftType === 1 && d.repeatEnd === false) return;      // combo still going: wait for the final count
@@ -1648,22 +2625,161 @@ function connect() {
 }
 // ?leaderboard = show only an always-on leaderboard box (add as a second Link source)
 const LEADERBOARD_ONLY = location.search.includes("leaderboard");
+const LIKES_ONLY = location.search.includes("likes");
+const TRACKER_ONLY = location.search.includes("tracker");
+
+// ================= PRIVATE TRACKER (?tracker) =================
+// Open the overlay address with ?tracker in Chrome on your computer (NOT in LIVE Studio).
+// It connects to TikFinity on its own and records every stream. Viewers never see it.
+const TRK_KEY = "brilliantMoveTracker", TRK_BASE = "brilliantMoveBaseline", TRK_GAP = 30 * 60000;
+function startTracker() {
+  document.body.classList.add("tracker");
+  let log = []; try { log = JSON.parse(localStorage.getItem(TRK_KEY) || "[]"); } catch (e) {}
+  let base = {}; try { base = JSON.parse(localStorage.getItem(TRK_BASE) || "{}"); } catch (e) {}
+  let cur = null, wsOk = false;
+  const sets = {};   // unique people this session (not saved, only their counts)
+  const save = () => { try { localStorage.setItem(TRK_KEY, JSON.stringify(log.slice(-100))); } catch (e) {} };
+  function session() {
+    const now = Date.now();
+    if (!cur || now - cur.last > TRK_GAP) {        // 30 min of silence = a new stream
+      const prev = log[log.length - 1];
+      if (prev && now - prev.last <= TRK_GAP) cur = prev;
+      else {
+        cur = { start: now, last: now, follows: 0, comments: 0, guesses: 0, likes: 0, coins: 0, gifts: 0, joins: 0,
+                commenters: 0, guessers: 0, viewerSum: 0, viewerN: 0, peak: 0 };
+        log.push(cur);
+        ["f", "c", "g", "j"].forEach(k => sets[k] = new Set());
+      }
+      ["f", "c", "g", "j"].forEach(k => sets[k] = sets[k] || new Set());
+    }
+    cur.last = now;
+    return cur;
+  }
+  function onEvent(type, d) {
+    const u = d.user || d, id = u.userId || u.uniqueId || u.nickname || "";
+    if (type === "chat" || type === "comment") {
+      const s = session(); s.comments++;
+      if (id && !sets.c.has(id)) { sets.c.add(id); s.commenters++; }
+      const t = String(d.comment || d.text || "").trim();
+      if (/^(?:option|answer|ans)?\s*:?\s*[abcd][\s!.?)]*$/i.test(t)) { s.guesses++; if (id && !sets.g.has(id)) { sets.g.add(id); s.guessers++; } }
+    } else if (type === "like") { session().likes += d.likeCount || 1; }
+    else if (type === "gift") {
+      if (d.giftType === 1 && d.repeatEnd === false) return;
+      const s = session(); s.gifts++; s.coins += (d.diamondCount || 1) * (d.repeatCount || 1);
+    } else if (type === "member" || type === "join") {
+      const s = session(); if (!id || !sets.j.has(id)) { if (id) sets.j.add(id); s.joins++; }
+    } else if (type.includes("roomuser") || d.viewerCount != null) {
+      const v = +d.viewerCount; if (!(v >= 0)) return;
+      const s = session(); s.viewerSum += v; s.viewerN++; s.peak = Math.max(s.peak, v);
+    } else if (type === "follow" || (type === "social" && String(d.displayType || d.label || "").toLowerCase().includes("follow"))) {
+      const s = session(); if (!id || !sets.f.has(id)) { if (id) sets.f.add(id); s.follows++; }
+    } else return;
+    save(); render();
+  }
+  (function conn() {
+    let ws; try { ws = new WebSocket(SETTINGS.websocketUrl); } catch (e) { setTimeout(conn, 3000); return; }
+    ws.onopen = () => { wsOk = true; render(); };
+    ws.onclose = () => { wsOk = false; render(); setTimeout(conn, 3000); };
+    ws.onmessage = msg => { let m; try { m = JSON.parse(msg.data); } catch (e) { return; }
+      onEvent(String(m.event || m.type || "").toLowerCase(), m.data || m); };
+  })();
+  window.__trackerEvent = onEvent;   // for testing
+
+  const hrs = s => Math.max((s.last - s.start) / 3600000, 1 / 60);
+  const rate = (n, s) => s.last - s.start < 5 * 60000 ? "-" : (n / hrs(s)).toFixed(1);
+  const dur = s => { const m = Math.round((s.last - s.start) / 60000); return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m"; };
+  const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "-";
+  const avgV = s => s.viewerN ? Math.round(s.viewerSum / s.viewerN) : "-";
+  const cmp = (now, before) => { if (!before || now === "-") return ""; const d = Math.round(100 * (now - before) / before);
+    return ` <span class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "+" : ""}${d}%</span>`; };
+  function render() {
+    const real = log.filter(s => s.last - s.start >= 5 * 60000);           // ignore streams under 5 minutes in averages
+    const live = cur && Date.now() - cur.last < 10 * 60000;
+    const s = cur || log[log.length - 1];
+    const avg = k => real.length ? real.reduce((t, x) => t + (typeof k === "function" ? k(x) : x[k]), 0) / real.length : 0;
+    const fph = avg(x => x.follows / hrs(x));
+    stage.innerHTML = `<div class="trk">
+      <h1>Stream tracker <span class="live ${live ? "on" : "off"}">${live ? "LIVE" : "NOT LIVE"}</span></h1>
+      <div class="muted">TikFinity: ${wsOk ? "connected" : "not connected (open the TikFinity app)"} · only you can see this page · keep this tab open while you stream</div>
+      ${s ? `<div class="tiles">
+        <div><b>${s.follows}</b><span>followers${rate(s.follows, s) === "-" ? "" : " (" + rate(s.follows, s) + "/hour)"}</span></div>
+        <div><b>${s.guessers}</b><span>people who guessed (${pct(s.guessers, s.commenters)} of chatters)</span></div>
+        <div><b>${s.comments}</b><span>comments from ${s.commenters} people</span></div>
+        <div><b>${s.likes.toLocaleString("en-GB")}</b><span>likes</span></div>
+        <div><b>${avgV(s)}</b><span>average viewers (peak ${s.peak})</span></div>
+        <div><b>${s.joins}</b><span>viewers joined</span></div>
+        <div><b>${s.follows && s.joins ? pct(s.follows, s.joins) : "-"}</b><span>of joiners followed</span></div>
+        <div><b>${s.coins}</b><span>coins from ${s.gifts} gift${s.gifts === 1 ? "" : "s"}</span></div>
+        <div><b>${dur(s)}</b><span>${live ? "live so far" : "last stream length"}</span></div>
+      </div>` : `<p class="muted" style="margin:16px 0">No streams recorded yet. Go live with this tab open.</p>`}
+      <h2>Before the overlay (type your old numbers to compare)</h2>
+      <div class="base">Followers per hour <input id="bF" type="number" step="0.1" value="${base.fph ?? ""}">
+        Average viewers <input id="bV" type="number" value="${base.viewers ?? ""}">
+        Likes per stream <input id="bL" type="number" value="${base.likes ?? ""}">
+        ${real.length ? `<span>Your average now: <b>${fph.toFixed(1)}</b> followers/hour${cmp(fph, base.fph)} · <b>${Math.round(avg(x => x.viewerN ? x.viewerSum / x.viewerN : 0))}</b> viewers${cmp(avg(x => x.viewerN ? x.viewerSum / x.viewerN : 0), base.viewers)} · <b>${Math.round(avg("likes")).toLocaleString("en-GB")}</b> likes${cmp(avg("likes"), base.likes)}</span>` : ""}</div>
+      <h2>Every stream</h2>
+      <div class="wrapT"><table><tr><th>Date</th><th>Length</th><th>Followers</th><th>Per hour</th><th>Guessers</th><th>Comments</th><th>Likes</th><th>Avg viewers</th><th>Peak</th><th>Joined</th><th>Coins</th></tr>
+        ${[...log].reverse().map(x => `<tr><td>${new Date(x.start).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+          <td>${dur(x)}</td><td>${x.follows}</td><td>${rate(x.follows, x)}</td><td>${x.guessers}</td><td>${x.comments}</td><td>${x.likes.toLocaleString("en-GB")}</td>
+          <td>${avgV(x)}</td><td>${x.peak}</td><td>${x.joins}</td><td>${x.coins}</td></tr>`).join("")}
+        ${real.length > 1 ? `<tr class="avg"><td>Average (${real.length} streams)</td><td></td><td>${avg("follows").toFixed(1)}</td><td>${fph.toFixed(1)}</td><td>${avg("guessers").toFixed(1)}</td>
+          <td>${Math.round(avg("comments"))}</td><td>${Math.round(avg("likes")).toLocaleString("en-GB")}</td><td>${Math.round(avg(x => x.viewerN ? x.viewerSum / x.viewerN : 0))}</td>
+          <td>${Math.round(avg("peak"))}</td><td>${Math.round(avg("joins"))}</td><td>${Math.round(avg("coins"))}</td></tr>` : ""}
+      </table></div>
+      <p class="muted">Streams under 5 minutes are left out of the averages. A new stream starts after 30 minutes with no events.
+        Average watch time isn't sent to TikFinity: check that in TikTok LIVE analytics.</p>
+      <button id="csv">Download as spreadsheet (CSV)</button></div>`;
+    [["bF", "fph"], ["bV", "viewers"], ["bL", "likes"]].forEach(([id, k]) => {
+      const el = document.getElementById(id);
+      el.onchange = () => { base[k] = el.value === "" ? undefined : +el.value; try { localStorage.setItem(TRK_BASE, JSON.stringify(base)); } catch (e) {} render(); };
+    });
+    document.getElementById("csv").onclick = () => {
+      const rows = [["start", "minutes", "followers", "followers_per_hour", "guessers", "comments", "commenters", "likes", "avg_viewers", "peak_viewers", "joined", "gifts", "coins"]]
+        .concat(log.map(x => [new Date(x.start).toISOString(), Math.round((x.last - x.start) / 60000), x.follows, rate(x.follows, x), x.guessers, x.comments,
+          x.commenters, x.likes, avgV(x), x.peak, x.joins, x.gifts, x.coins]));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv" }));
+      a.download = "stream-tracker.csv"; a.click();
+    };
+  }
+  render();
+  setInterval(() => { if (!document.activeElement || document.activeElement.tagName !== "INPUT") render(); }, 30000);
+}
 function renderPanel() {
   if (!LEADERBOARD_ONLY) return;
   scores = loadScores();
   const html = leaderboardHtml(SETTINGS.panelSize || 5);
-  stage.innerHTML = `<div class="panel"><h3>Brilliant move leaderboard</h3><div class="lead">${
-    html ? html.replace(/<h4>.*?<\/h4>/, "") : '<div class="row"><span>Guess the brilliant move in chat to get on the board!</span></div>'}</div></div>`;
+  weekly = loadWeekly();
+  const wk = Object.entries(weekly).sort((a, b) => b[1].pts - a[1].pts).slice(0, SETTINGS.panelSize || 5);
+  const champ = loadChampion();
+  stage.innerHTML = `<div class="panel"><h3>Today</h3><div class="lead">${
+    html ? html.replace(/<h4>.*?<\/h4>/, "") : '<div class="row"><span>Guess the brilliant move in chat to get on the board!</span></div>'}</div>${
+    wk.length ? `<h3>This week</h3><div class="lead">${wk.map(([k, s], i) => `<div class="row"><span>${i + 1}. ${esc(s.name)}</span><span>${s.pts} pts</span></div>`).join("")}</div>` : ""}${
+    champ ? `<div class="champLine">Last stream's champion: ${esc(champ.name)} (${champ.pts} pts)</div>` : ""}</div>`;
 }
-if (LEADERBOARD_ONLY) {
+if (TRACKER_ONLY) {
+  startTracker();
+} else if (LEADERBOARD_ONLY) {
   document.body.classList.add("board-only");
   renderPanel();
   window.addEventListener("storage", e => { if (e.key === LB_KEY) renderPanel(); });
   setInterval(renderPanel, 3000);
+} else if (LIKES_ONLY) {
+  // ?likes = only the like-goal bar, reading the progress the main overlay saves
+  document.body.classList.add("likes-only");
+  const refresh = () => { stats = loadStats(); renderHud(); };
+  refresh();
+  window.addEventListener("storage", e => { if (e.key === STATS_KEY) refresh(); });
+  setInterval(refresh, 1500);
 } else {
   connect();
   fillLichessBuffer();
   updateStatus();
+  renderHud();
+  const champ = loadChampion();
+  const hof = loadHof();
+  if (hof.length) setTimeout(() => toast(`First Transcendent: <b>${esc(hof[0].name)}</b>${hof.length > 1 ? ` · ${hof.length} pulled so far` : ""}`, 9000, "champ"), 13000);
+  if (champ) setTimeout(() => toast(`Last stream's champion: <b>${esc(champ.name)}</b> with ${champ.pts} pts. Can anyone beat that?`, 9000, "champ"), 2500);
 }
 
 // ---------- Testing ----------
@@ -1689,6 +2805,9 @@ document.addEventListener("keydown", e => {
   if (k === "w") fakeGuess(false);   // fake a wrong chat guess
   if (k === "r") { resetScores(); renderPanel(); }   // reset the leaderboard
   if (k === "g") handleGift("Gifter" + (++fakeN), "v" + fakeN, 30);   // fake a 30-coin gift
+  if (k === "l") handleLikes(100);                                    // fake 100 likes
+  if (k === "j") handleJoin("Viewer" + (++fakeN), "j" + fakeN);       // fake a viewer joining
+  if (k === "e") requestRecap();                                      // end-of-stream recap
 });
 // ?green = solid green background, for Window Capture + chroma key in TikTok LIVE Studio
 if (location.search.includes("green")) document.body.style.background = "#00ff00";
