@@ -394,6 +394,19 @@
 
   /* ===== private tracker page (?tracker) ===== */
   body.tracker { background: #1b1a18; overflow: auto; color: var(--text); }
+  body.fakechat { background: #1b1a18; overflow: auto; color: var(--text); }
+  body.fakechat #stage { position: static; display: block; padding: 18px; max-width: 520px; margin: 0 auto; }
+  .fc h1 { font-size: 20px; margin: 0 0 4px; } .fc .muted { color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .fc .st { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 800; margin: 10px 0 14px; }
+  .fc .st.on { background: #26c2a3; color: #062; } .fc .st.off { background: #e5484d; color: #fff; }
+  .fc label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  .fc input[type=text] { width: 100%; box-sizing: border-box; background: #33302c; border: 1px solid #45413c; color: var(--text); border-radius: 6px; padding: 9px 10px; font: inherit; font-size: 15px; }
+  .fc .row2 { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }
+  .fc button { background: #33302c; border: 1px solid #45413c; color: var(--text); border-radius: 6px; padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .fc button.go { background: #26c2a3; border-color: #26c2a3; color: #062; font-weight: 800; }
+  .fc .quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .fc .log { margin-top: 16px; font-size: 13px; background: var(--card); border-radius: 8px; padding: 8px 10px; min-height: 40px; }
+  .fc .log div { padding: 2px 0; } .fc .log b { color: var(--accent); }
   body.tracker #stage { position: static; display: block; padding: 18px; max-width: 980px; margin: 0 auto; }
   .trk h1 { font-size: 22px; margin: 0 0 2px; } .trk .muted { color: var(--muted); font-size: 13px; }
   .trk .live { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 800; margin-left: 8px; vertical-align: 3px; }
@@ -687,7 +700,7 @@ const ChessLite = (() => {
 </script>
 
 <script>
-const OVERLAY_VERSION = "v52 (1 Dec, 21:30)";
+const OVERLAY_VERSION = "v53 (1 Dec, 21:45)";
 const earlyErrors = [];
 window.addEventListener("error", e => { earlyErrors.push((e.message || "error") + (e.lineno ? " @" + e.lineno : "")); try { updateStatus(); } catch (x) {} });
 window.addEventListener("unhandledrejection", e => { earlyErrors.push("promise: " + (e.reason && e.reason.message || e.reason)); try { updateStatus(); } catch (x) {} });
@@ -876,14 +889,14 @@ const stage = document.getElementById("stage");
 // ?top=8 pins the card near the top of the screen (8% down) instead of the middle, so TikTok's chat never covers the A-D options.
 // Cutscenes still use the whole screen.
 const CARD_TOP = parseFloat(new URLSearchParams(location.search).get("top"));
-if (!isNaN(CARD_TOP) && !/leaderboard|likes|tracker|requests/.test(location.search)) {
+if (!isNaN(CARD_TOP) && !/leaderboard|likes|tracker|requests|fakechat/.test(location.search)) {
   stage.style.alignItems = "flex-start"; stage.style.boxSizing = "border-box";
   stage.style.paddingTop = Math.max(0, Math.min(80, CARD_TOP)) + "vh";
 }
-if (!/leaderboard|likes|tracker|requests/.test(location.search))
+if (!/leaderboard|likes|tracker|requests|fakechat/.test(location.search))
   document.documentElement.style.setProperty("--toastTop", SETTINGS.toastPosition + "vh");
 // The card normally sits smaller over the board. For the big cutscenes it grows to full size, then shrinks back.
-const STAGE_SCALING = !/leaderboard|likes|tracker|requests/.test(location.search) && SETTINGS.normalCardScale > 0 && SETTINGS.normalCardScale < 1;
+const STAGE_SCALING = !/leaderboard|likes|tracker|requests|fakechat/.test(location.search) && SETTINGS.normalCardScale > 0 && SETTINGS.normalCardScale < 1;
 let stageScale = 1;
 function setStageScale(s, ms = 600) {
   if (!STAGE_SCALING) return Promise.resolve();
@@ -3055,6 +3068,7 @@ const LEADERBOARD_ONLY = location.search.includes("leaderboard");
 const LIKES_ONLY = location.search.includes("likes");
 const TRACKER_ONLY = location.search.includes("tracker");
 const REQUESTS_ONLY = location.search.includes("requests");
+const FAKECHAT_ONLY = location.search.includes("fakechat");
 
 // ================= SONG REQUESTS (?requests) =================
 // Viewers: !play song - artist, !revoke. You (hostUsername) or a mod: !next (marks the top request as now playing), !remove 2, !clear, !requests off/on
@@ -3197,6 +3211,13 @@ function startRequests() {
     const poll = () => fetch("http://localhost:21290/", { cache: "no-store" }).then(r => r.json()).then(onNowPlaying).catch(() => {});
     poll(); setInterval(poll, 3000);
   }
+  // pretend chat from the ?fakechat page (through the same helper), so you can test without going live
+  let chatSince = -1;
+  if (R.autoNowPlaying) setInterval(() => fetch("http://localhost:21290/chat?since=" + chatSince, { cache: "no-store" }).then(r => r.json()).then(j => {
+    const list = Array.isArray(j.msgs) ? j.msgs : j.msgs ? [j.msgs] : [];
+    if (chatSince >= 0) list.forEach(m => onChat(m));
+    chatSince = j.last;
+  }).catch(() => {}), 1000);
   // ---- ?try=requests: pretend requests so you can see the player in LIVE Studio (nothing is saved) ----
   if (DEMO) {
     st = { now: null, queue: [] };
@@ -3219,6 +3240,54 @@ function startRequests() {
   window.__reqChat = onChat;   // for testing
   window.__nowPlaying = onNowPlaying;
   render();
+}
+
+// ================= TEST CHAT (?fakechat) =================
+// Open in Edge on your PC while Start-NowPlaying.bat is running. Messages sent here act like real TikTok chat
+// for the song request player (?requests, also inside LIVE Studio) and the Apple Music extension. Nothing is sent to TikTok.
+function startFakeChat() {
+  document.body.classList.add("fakechat");
+  const HELPER = "http://localhost:21290/chat", host = String(SETTINGS.hostUsername || "").replace(/^@/, "");
+  const NAMES = ["PawnStar", "KnightRider", "CheckMateKate", "RookieMistake", "BishopBlitz", "QueenGambit", "CastleKing"];
+  const SONGS = ["Starboy - The Weeknd", "Espresso - Sabrina Carpenter", "Sprinter - Dave", "Levitating - Dua Lipa", "As It Was - Harry Styles",
+    "Heat Waves - Glass Animals", "Flowers - Miley Cyrus", "Murder On The Dancefloor - Sophie Ellis-Bextor", "Mr. Brightside - The Killers"];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  stage.innerHTML = `<div class="fc"><h1>Test chat</h1>
+    <div class="muted">Pretend TikTok chat for the song requests, without going live. It reaches the player in LIVE Studio and Apple Music in Edge.</div>
+    <span class="st off" id="fcSt">checking helper…</span>
+    <label>Name</label><input type="text" id="fcName" value="${pick(NAMES)}">
+    <div class="row2"><input type="checkbox" id="fcMe"><label for="fcMe" style="margin:0">Send as me (@${esc(host)}), for !skip, !remove, !clear</label></div>
+    <label>Message</label><input type="text" id="fcMsg" value="!play ${esc(pick(SONGS))}">
+    <div class="row2"><button class="go" id="fcSend">Send</button></div>
+    <div class="quick">
+      <button data-q="req">Random viewer requests a song</button>
+      <button data-q="3">3 requests at once</button>
+      <button data-q="!skip" data-me="1">!skip (you)</button>
+      <button data-q="!revoke">!revoke</button>
+      <button data-q="!clear" data-me="1">!clear (you)</button>
+    </div>
+    <div class="log" id="fcLog"><div class="muted">Sent messages show here.</div></div></div>`;
+  const $ = id => document.getElementById(id), log = $("fcLog");
+  function send(name, comment, me) {
+    const body = JSON.stringify({ name: me ? host : name, uniqueId: me ? host : "test_" + name.toLowerCase(), comment });
+    return fetch(HELPER, { method: "POST", headers: { "Content-Type": "text/plain" }, body }).then(r => r.json()).then(() => {
+      if (log.querySelector(".muted")) log.innerHTML = "";
+      log.insertAdjacentHTML("afterbegin", `<div><b>${esc(me ? host : name)}</b>: ${esc(comment)}</div>`);
+    }).catch(() => { $("fcSt").className = "st off"; $("fcSt").textContent = "Helper not running: open Start-NowPlaying.bat"; });
+  }
+  $("fcSend").onclick = () => { const t = $("fcMsg").value.trim(); if (t) send($("fcName").value.trim() || "Tester", t, $("fcMe").checked); };
+  $("fcMsg").onkeydown = e => { if (e.key === "Enter") $("fcSend").click(); };
+  document.querySelectorAll(".fc .quick button").forEach(b => b.onclick = () => {
+    const q = b.dataset.q;
+    if (q === "req") send(pick(NAMES), "!play " + pick(SONGS));
+    else if (q === "3") { const ns = [...NAMES].sort(() => Math.random() - .5), ss = [...SONGS].sort(() => Math.random() - .5);
+      [0, 1, 2].forEach(i => setTimeout(() => send(ns[i], "!play " + ss[i]), i * 400)); }
+    else send(b.dataset.me ? host : ($("fcName").value.trim() || "Tester"), q, !!b.dataset.me);
+  });
+  const check = () => fetch(HELPER + "?since=-1", { cache: "no-store" }).then(r => r.json())
+    .then(() => { $("fcSt").className = "st on"; $("fcSt").textContent = "Helper running: ready"; })
+    .catch(() => { $("fcSt").className = "st off"; $("fcSt").textContent = "Helper not running: open Start-NowPlaying.bat"; });
+  check(); setInterval(check, 5000);
 }
 
 // ================= PRIVATE TRACKER (?tracker) =================
@@ -3350,7 +3419,9 @@ function renderPanel() {
     wk.length ? `<h3>This week</h3><div class="lead">${wk.map(([k, s], i) => `<div class="row"><span>${i + 1}. ${esc(s.name)}</span><span>${s.pts} pts</span></div>`).join("")}</div>` : ""}${
     champ ? `<div class="champLine">Last stream's champion: ${esc(champ.name)} (${champ.pts} pts)</div>` : ""}</div>`;
 }
-if (REQUESTS_ONLY) {
+if (FAKECHAT_ONLY) {
+  startFakeChat();
+} else if (REQUESTS_ONLY) {
   startRequests();
 } else if (TRACKER_ONLY) {
   startTracker();
@@ -3439,15 +3510,15 @@ if (location.search.includes("test")) {
 // Plays those pulls one after another, with fake chat guesses, so you can watch them inside LIVE Studio without going live.
 // ?viewers=25 (with ?try or ?test) fakes that many people watching, to preview the Crowd Boost
 const FAKE_VIEWERS = new URLSearchParams(location.search).get("viewers");
-if (TESTING && FAKE_VIEWERS !== null && !/leaderboard|likes|tracker|requests/.test(location.search)) {
+if (TESTING && FAKE_VIEWERS !== null && !/leaderboard|likes|tracker|requests|fakechat/.test(location.search)) {
   viewerSamples.push({ t: Date.now() - 61000, v: +FAKE_VIEWERS });
   handleViewers(+FAKE_VIEWERS);
   setInterval(() => handleViewers(+FAKE_VIEWERS), 5000);
 }
-if (!/leaderboard|likes|tracker|requests/.test(location.search)) setInterval(updateCrowd, 10000);
+if (!/leaderboard|likes|tracker|requests|fakechat/.test(location.search)) setInterval(updateCrowd, 10000);
 // ?try=joins fakes viewers joining (welcome messages); ?try=popups shows every kind of pop-up message in turn
 const TRY_WORDS = (new URLSearchParams(location.search).get("try") || "").toLowerCase().split(",").map(s => s.trim());
-if (!/leaderboard|likes|tracker|requests/.test(location.search)) {
+if (!/leaderboard|likes|tracker|requests|fakechat/.test(location.search)) {
   const NAMES = ["KnightRider", "PawnStar", "CheckMateKate", "RookieMistake", "BishopBlitz", "QueenGambit", "CastleKing"];
   let tj = 0;
   const fakeJoin = () => { tj++; handleJoin(NAMES[tj % NAMES.length] + "_" + tj, "tryjoin" + tj); };
